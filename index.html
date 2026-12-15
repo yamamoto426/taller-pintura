@@ -876,7 +876,7 @@
       scene.add(floor);
 
       // Paredes en esquina
-      const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 5.2, 0.25), wallMat);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 5.2, 0.25), new THREE.MeshLambertMaterial({ color: 0x64748b }));
       backWall.position.set(-0.5, 2.6, -4.4);
       scene.add(backWall);
 
@@ -1230,7 +1230,7 @@
       }
     }
 
-    const CLIENT_ZONE = { x: -1.0, z: 1.95 };
+    const CLIENT_ZONE = { x: 0.6, z: 1.95 };
 
     function updateBuckets3D() {
       if (!bucketsGroup) return;
@@ -1605,7 +1605,7 @@
 
       if (clientGroup) {
         buildStylizedClient(currentArchetype);
-        clientGroup.position.set(-4.3, 0, -1.2);
+        clientGroup.position.set(-4.6, 0, 2.5);
         clientTargetX = -2.15;
         clientBehavior = "idle";
         clientBehaviorTimer = 2.5;
@@ -2365,7 +2365,7 @@
       const armR = limb(0.46, 1.55, 0.7, mShirt);
       const legL = limb(-0.18, 0.8, 0.8, mPants, true);
       const legR = limb(0.18, 0.8, 0.8, mPants, true);
-      g.position.set(0, 0, 2.4);
+      g.position.set(-2.4, 0, -2.2);
       return { group: g, rig, head, skin: mSkin, browL, browR, armL, armR, legL, legR };
     }
 
