@@ -108,15 +108,15 @@
   <!-- 1. Barra Superior en Una Sola Fila (top: 8px) -->
   <header class="fixed top-2 left-2 right-2 z-20 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar flex-nowrap pointer-events-none max-w-3xl mx-auto">
     <div class="flex items-center gap-1 flex-nowrap pointer-events-auto shrink-0">
-      <div class="glass-panel px-2 py-1 rounded-xl flex items-center gap-1 text-amber-400 font-extrabold text-[11px] whitespace-nowrap">
+      <div class="glass-panel px-2 py-1 rounded-xl flex items-center gap-1 text-amber-400 font-extrabold text-sm whitespace-nowrap">
         <span>🪙</span>
         <span id="ui-coins">100</span>
       </div>
-      <div id="ui-streak-badge" class="glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-[11px] whitespace-nowrap" title="Bonificación por racha">
+      <div id="ui-streak-badge" class="glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-sm whitespace-nowrap" title="Bonificación por racha">
         <span>🔥</span>
         <span id="ui-streak-mult">x1.0</span>
       </div>
-      <button type="button" onclick="toggleTimerMode()" id="btn-timer-toggle" title="Activar/desactivar contrarreloj" class="glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap">
+      <button type="button" onclick="toggleTimerMode()" id="btn-timer-toggle" title="Activar/desactivar contrarreloj" class="glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-xs font-extrabold flex items-center gap-1 whitespace-nowrap">
         <span>⏱️</span>
         <span id="ui-timer-label">OFF</span>
       </button>
@@ -140,7 +140,7 @@
       </div>
 
       <!-- Línea 1: Cliente, frase y recompensa -->
-      <div class="flex items-center justify-between gap-1.5 text-[10px] leading-tight mb-0.5">
+      <div class="flex items-center justify-between gap-1.5 text-xs leading-tight mb-0.5">
         <div class="flex items-center gap-1.5 min-w-0">
           <span id="ui-client-name" class="font-extrabold text-amber-300 shrink-0">Finn Brocha</span>
           <span id="ui-timer-countdown" class="hidden text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0">35s</span>
@@ -149,22 +149,22 @@
         <span id="ui-reward" class="text-amber-400 font-extrabold bg-amber-400/15 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">+0 🪙</span>
       </div>
 
-      <div id="ui-need" class="text-[11px] font-extrabold px-1 text-amber-200"></div>
-      <div id="ui-recipe" class="text-[10px] font-bold px-1 text-sky-200 leading-tight"></div>
+      <div id="ui-need" class="text-sm font-extrabold px-1 text-amber-200"></div>
+      <div id="ui-recipe" class="text-xs font-bold px-1 text-sky-200 leading-tight"></div>
       <!-- Línea 2: Área, manos, galones en mostrador, % similitud y muestras de color -->
       <div class="flex items-center justify-between gap-1.5">
         <div class="flex items-center gap-1.5 text-xs font-bold text-white min-w-0">
-          <span class="bg-white/10 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0">
+          <span class="bg-white/10 px-1.5 py-0.5 rounded text-xs whitespace-nowrap shrink-0">
             📐 <span id="ui-area">0 m²</span> · <span id="ui-coats" class="text-sky-300">2</span>m
           </span>
-          <span id="ui-color-name" class="truncate text-amber-100 text-[11px] font-bold">-</span>
+          <span id="ui-color-name" class="truncate text-amber-100 text-sm font-bold">-</span>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
-          <span id="ui-counter-gal-badge" style="display:none" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30 whitespace-nowrap" title="Material apilado en el mostrador">
+          <span id="ui-counter-gal-badge" style="display:none" class="text-xs font-extrabold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30 whitespace-nowrap" title="Material apilado en el mostrador">
             🛢️ 0gal
           </span>
-          <span id="ui-match-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+          <span id="ui-match-badge" class="text-xs font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
             0%
           </span>
           <div class="flex items-center gap-1" title="Tu mezcla vs Color pedido">
@@ -181,7 +181,7 @@
   <div id="guide-pill" class="pointer-events-none max-w-[92vw]">
     <div class="glass-panel px-3.5 py-1.5 rounded-full border border-amber-400/35 flex items-center gap-2 shadow-xl">
       <span id="guide-icon" class="text-sm">🎨</span>
-      <span id="guide-text" class="text-[11px] font-extrabold text-amber-100 whitespace-nowrap truncate">1. Toca los frascos de pigmento en el mesón</span>
+      <span id="guide-text" class="text-sm font-extrabold text-amber-100 whitespace-nowrap truncate">1. Toca los frascos de pigmento en el mesón</span>
     </div>
   </div>
 
@@ -190,13 +190,13 @@
 
   <!-- Columna derecha: dificultad, tienda, reset de mezcla y zoom -->
   <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
-    <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-12 h-11 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
-    <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">📋</button>
-    <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🛠️</button>
-    <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🧽</button>
-    <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-12 h-11 rounded-xl text-xl font-extrabold btn-action">❓</button>
-    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
-    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+    <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-14 h-14 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
+    <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">📋</button>
+    <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🛠️</button>
+    <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🧽</button>
+    <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-14 h-14 rounded-xl text-xl font-extrabold btn-action">❓</button>
+    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-14 h-14 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
+    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-14 h-14 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
   </div>
 
   <!-- Ayuda -->
@@ -231,7 +231,7 @@
         <button type="button" onclick="toggleRecipes(false)" class="w-7 h-7 rounded-lg bg-white/10 text-slate-300 hover:text-white font-bold">&times;</button>
       </div>
       <div id="recipe-list" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
-      <p class="text-[10px] text-slate-400 mt-2">Cada toque en un frasco suma 1 dosis. Luego agita la tintométrica.</p>
+      <p class="text-xs text-slate-400 mt-2">Cada toque en un frasco suma 1 dosis. Luego agita la tintométrica.</p>
     </div>
   </div>
 
@@ -1082,7 +1082,7 @@
       // 5 Dispensadores 3D de pigmentos sobre el borde frontal del mostrador
       PIGMENTS.forEach((p, idx) => {
         const dispGroup = new THREE.Group();
-        const POS = [[-2.0, 1.05], [-0.9, 1.05], [0.2, 1.05], [-1.45, 0.1], [-0.35, 0.1]];
+        const POS = [[-0.73, 0.75], [-0.01, 0.75], [0.71, 0.75], [1.43, 0.75], [2.15, 0.75]];
         const [dx, dz] = POS[idx];
         dispGroup.position.set(dx, 1.04, dz);
 
@@ -1116,7 +1116,7 @@
 
       // Esponja azul 3D limpiadora junto a la tintométrica
       const spongeGroup = new THREE.Group();
-      spongeGroup.position.set(-1.62, 1.04, 0.22);
+      spongeGroup.position.set(-1.45, 1.04, 0.75);
       const spongeMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.28, 0.11, 0.2),
         new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
@@ -1129,7 +1129,7 @@
 
       // Timbre Dorado 3D de Entrega en el extremo derecho del mostrador
       serviceBellGroup = new THREE.Group();
-      serviceBellGroup.position.set(2.35, 1.04, 0.88);
+      serviceBellGroup.position.set(2.6, 1.04, 0.75);
       const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.05, 16), darkRackMat);
       bellBase.position.y = 0.025;
       const goldMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
@@ -1690,11 +1690,11 @@
         if (matchBadge) {
           matchBadge.textContent = `${sim}%`;
           if (sim >= 95) {
-            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40";
+            matchBadge.className = "text-xs font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40";
           } else if (sim >= 85) {
-            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40";
+            matchBadge.className = "text-xs font-extrabold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40";
           } else {
-            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300";
+            matchBadge.className = "text-xs font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300";
           }
         }
       }
@@ -1707,7 +1707,7 @@
       const have = selectedCunetes * 5 + selectedGallons;
       const cun = Math.floor(need / 5), gal = need % 5;
       el.textContent = `🛢️ Preparar ${need} gal → ${cun} cuñete${cun !== 1 ? "s" : ""} + ${gal} galón${gal !== 1 ? "es" : ""} · Llevas ${have}`;
-      el.className = `text-[11px] font-extrabold px-1 ${have === need ? "text-emerald-300" : "text-amber-200"}`;
+      el.className = `text-sm font-extrabold px-1 ${have === need ? "text-emerald-300" : "text-amber-200"}`;
       const rEl = document.getElementById("ui-recipe");
       if (rEl) {
         const r = TARGET_RECIPES.find(x => x.name === currentOrder.colorName);
@@ -1835,7 +1835,7 @@
 
       if (state.timerMode) {
         lbl.textContent = "ON";
-        btn.className = "glass-panel px-2 py-1 rounded-xl bg-sky-500/25 border-sky-400/50 text-sky-200 btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap";
+        btn.className = "glass-panel px-2 py-1 rounded-xl bg-sky-500/25 border-sky-400/50 text-sky-200 btn-action text-xs font-extrabold flex items-center gap-1 whitespace-nowrap";
         countdown.classList.remove("hidden");
         barWrap.classList.remove("hidden");
         const secs = Math.max(0, Math.ceil(orderTimeLeft));
@@ -1851,7 +1851,7 @@
         }
       } else {
         lbl.textContent = "OFF";
-        btn.className = "glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap";
+        btn.className = "glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-xs font-extrabold flex items-center gap-1 whitespace-nowrap";
         countdown.classList.add("hidden");
         barWrap.classList.add("hidden");
       }
@@ -1880,9 +1880,9 @@
       document.getElementById("ui-streak-mult").textContent = `x${mult.toFixed(1)}`;
       const badge = document.getElementById("ui-streak-badge");
       if (state.streak >= 3) {
-        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-amber-300 border-amber-400/50 font-extrabold text-[11px] whitespace-nowrap";
+        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-amber-300 border-amber-400/50 font-extrabold text-sm whitespace-nowrap";
       } else {
-        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-[11px] whitespace-nowrap";
+        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-sm whitespace-nowrap";
       }
       if (currentOrder) {
         document.getElementById("ui-reward").textContent = `+${Math.round(currentOrder.reward * mult)} 🪙`;
@@ -1922,7 +1922,7 @@
           <div class="w-9 h-9 rounded-lg border border-white/30 shrink-0" style="background:${hex}"></div>
           <div class="min-w-0">
             <h4 class="font-extrabold text-xs text-white">${r.name}${actual ? " · pedido actual" : ""}</h4>
-            <p class="text-[11px] text-slate-300">${partes}</p>
+            <p class="text-sm text-slate-300">${partes}</p>
           </div>`;
         list.appendChild(div);
       });
@@ -1951,7 +1951,7 @@
         div.innerHTML = `
           <div>
             <h4 class="font-extrabold text-xs text-white mb-0.5">${item.name}</h4>
-            <p class="text-[11px] text-slate-300 leading-snug">${item.desc}</p>
+            <p class="text-sm text-slate-300 leading-snug">${item.desc}</p>
           </div>
           <button type="button" ${owned || !canAfford ? "disabled" : ""} onclick="buyUpgrade('${item.id}', ${item.cost})"
             class="px-3 py-2 rounded-lg font-extrabold text-xs whitespace-nowrap transition ${
@@ -2037,7 +2037,11 @@
         return false;
       }
 
+      let lastSceneTapTime = 0;
       function handleSceneTap(clientX, clientY) {
+        const ahora = performance.now();
+        if (ahora - lastSceneTapTime < 350) return;
+        lastSceneTapTime = ahora;
         if (!camera || interactiveObjects.length === 0) return;
         updatePointerNDC(clientX, clientY);
         raycaster.setFromCamera(pointer, camera);

@@ -1,5 +1,5 @@
-// Service worker del taller. 1797307471 lo reemplaza el script de Termux en cada subida.
-const CACHE = 'taller-pintura-1797307471';
+// Service worker del taller. 1797307917 lo reemplaza el script de Termux en cada subida.
+const CACHE = 'taller-pintura-1797307917';
 const BASE = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './js/vendor/three.min.js'];
 
 self.addEventListener('install', e => {
