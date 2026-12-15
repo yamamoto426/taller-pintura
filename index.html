@@ -195,6 +195,7 @@
       <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-14 h-14 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
       <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">📋</button>
       <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🛠️</button>
+      <button type="button" onclick="resetMaterials()" title="Devolver cuñetes y galones a sus estantes" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">↩️</button>
       <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🧽</button>
       <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">❓</button>
       <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">+</button>
@@ -1020,7 +1021,7 @@
       scene.add(leftRack);
 
       const tagLeftMat = new THREE.SpriteMaterial({
-        map: createFloatingTagTexture("👆 +1 CUÑETE", "#0284c7"),
+        map: createFloatingTagTexture("ESTANTE 5 GAL · CUÑETE", "#0284c7"),
         transparent: true
       });
       shelfPulseBadgeLeft = new THREE.Sprite(tagLeftMat);
@@ -1064,7 +1065,7 @@
       scene.add(backRack);
 
       const tagBackMat = new THREE.SpriteMaterial({
-        map: createFloatingTagTexture("👆 +1 GALÓN", "#d97706"),
+        map: createFloatingTagTexture("ESTANTE 1 GAL · GALÓN", "#d97706"),
         transparent: true
       });
       shelfPulseBadgeBack = new THREE.Sprite(tagBackMat);
@@ -1229,7 +1230,7 @@
       }
     }
 
-    const CLIENT_ZONE = { x: -1.0, z: -1.2 };
+    const CLIENT_ZONE = { x: -1.0, z: 1.95 };
 
     function updateBuckets3D() {
       if (!bucketsGroup) return;
@@ -1671,6 +1672,16 @@
       }
     }
 
+    function resetMaterials() {
+      selectedCunetes = 0;
+      selectedGallons = 0;
+      updateBuckets3D();
+      updateCubicajePreview();
+      updateUI();
+      updateContextualGuide();
+      showToast("↩️ Cuñetes y galones devueltos a sus estantes", "#a78bfa");
+    }
+
     function clearPigments(silent = false) {
       pigmentDoses = { white: 0, black: 0, red: 0, yellow: 0, blue: 0 };
       mixHomogeneity = 0;
@@ -2110,7 +2121,7 @@
           launchContainerFly(startPos, new THREE.Vector3(CLIENT_ZONE.x, 0.5, CLIENT_ZONE.z), "cunete", () => {
             updateQty("cunetes", 1);
           });
-          showToast("🛢️ +1 Cuñete (5 gal) junto al cliente", "#38bdf8");
+          showToast("🛢️ +1 Cuñete (5 gal) al frente del mostrador", "#38bdf8");
         } else if (data.type === "shelf_gallon") {
           const startPos = data.rootObj ? data.rootObj.position.clone() : new THREE.Vector3(1.5, 1.5, -3.6);
           if (data.rootObj) {
@@ -2119,7 +2130,7 @@
           launchContainerFly(startPos, new THREE.Vector3(CLIENT_ZONE.x + 1.1, 0.4, CLIENT_ZONE.z), "gallon", () => {
             updateQty("gallons", 1);
           });
-          showToast("🪣 +1 Galón (1 gal) junto al cliente", "#f59e0b");
+          showToast("🪣 +1 Galón (1 gal) al frente del mostrador", "#f59e0b");
         } else if (data.type === "counter_cunete") {
           updateQty("cunetes", -1);
           showToast("↩️ -1 Cuñete devuelto al estante", "#94a3b8");
@@ -2478,7 +2489,7 @@
           const c = box.getCenter(new THREE.Vector3());
           const s = box.getSize(new THREE.Vector3());
           m = new THREE.Mesh(
-            new THREE.RingGeometry(0.2, 0.32, 32),
+            new THREE.RingGeometry(0.28, 0.42, 32),
             new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
           );
           m.rotation.x = -Math.PI / 2;
@@ -2504,7 +2515,7 @@
         if (activo) {
           m.position.y = m.userData.baseY;
           m.scale.setScalar(1 + pulso * 0.35);
-          m.material.opacity = 0.5 + pulso * 0.5;
+          m.material.opacity = 0.7 + pulso * 0.3;
         }
       }
 
