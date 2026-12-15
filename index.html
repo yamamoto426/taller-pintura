@@ -190,10 +190,23 @@
   <!-- Columna derecha: dificultad, tienda, reset de mezcla y zoom -->
   <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
     <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-12 h-11 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
+    <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">📋</button>
     <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🛠️</button>
     <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🧽</button>
     <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
     <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+  </div>
+
+  <!-- Tablero de recetas de color -->
+  <div id="recipe-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-sm p-4 border border-white/15">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+        <h3 class="font-extrabold text-sm text-amber-400">📋 Recetas de color</h3>
+        <button type="button" onclick="toggleRecipes(false)" class="w-7 h-7 rounded-lg bg-white/10 text-slate-300 hover:text-white font-bold">&times;</button>
+      </div>
+      <div id="recipe-list" class="space-y-2 max-h-[60vh] overflow-y-auto"></div>
+      <p class="text-[10px] text-slate-400 mt-2">Cada toque en un frasco suma 1 dosis. Luego agita la tintométrica.</p>
+    </div>
   </div>
 
   <!-- Modal Tienda de Mejoras 3D -->
@@ -1043,8 +1056,8 @@
       // 5 Dispensadores 3D de pigmentos sobre el borde frontal del mostrador
       PIGMENTS.forEach((p, idx) => {
         const dispGroup = new THREE.Group();
-        const dx = -1.45 + idx * 0.42;
-        const dz = 0.96;
+        const POS = [[-1.95, 1.0], [-1.2, 1.0], [-0.45, 1.0], [-1.55, 0.25], [-0.8, 0.25]];
+        const [dx, dz] = POS[idx];
         dispGroup.position.set(dx, 1.04, dz);
 
         const bottleMat = new THREE.MeshLambertMaterial({ color: p.hex });
@@ -1850,6 +1863,31 @@
       }
     }
 
+    function toggleRecipes(open) {
+      document.getElementById("recipe-modal").classList.toggle("hidden", !open);
+      if (open) renderRecipes();
+    }
+
+    function renderRecipes() {
+      const list = document.getElementById("recipe-list");
+      list.innerHTML = "";
+      TARGET_RECIPES.forEach(r => {
+        const hex = computeMixedRGB(r.doses).hex;
+        const partes = PIGMENTS.filter(p => r.doses[p.id] > 0)
+          .map(p => `${r.doses[p.id]} ${p.name}`).join(" + ");
+        const actual = currentOrder && currentOrder.colorName === r.name;
+        const div = document.createElement("div");
+        div.className = `flex items-center gap-3 p-2.5 rounded-xl border ${actual ? "border-amber-400 bg-amber-400/10" : "border-white/10 bg-white/5"}`;
+        div.innerHTML = `
+          <div class="w-9 h-9 rounded-lg border border-white/30 shrink-0" style="background:${hex}"></div>
+          <div class="min-w-0">
+            <h4 class="font-extrabold text-xs text-white">${r.name}${actual ? " · pedido actual" : ""}</h4>
+            <p class="text-[11px] text-slate-300">${partes}</p>
+          </div>`;
+        list.appendChild(div);
+      });
+    }
+
     function cycleDifficulty() {
       difficulty = difficulty % 5 + 1;
       localStorage.setItem("tallerDificultad", String(difficulty));
@@ -2369,7 +2407,7 @@
           hintMarkers.set(key, m);
           // Area de toque mas grande que el objeto
           const hit = new THREE.Mesh(
-            new THREE.BoxGeometry(Math.max(s.x, 0.3) + 0.45, Math.max(s.y, 0.3) + 0.45, Math.max(s.z, 0.3) + 0.45),
+            new THREE.BoxGeometry(Math.max(s.x, 0.3) + 0.2, Math.max(s.y, 0.3) + 0.2, Math.max(s.z, 0.3) + 0.2),
             new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
           );
           hit.position.copy(c);
