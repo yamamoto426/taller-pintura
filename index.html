@@ -150,6 +150,7 @@
       </div>
 
       <div id="ui-need" class="text-[11px] font-extrabold px-1 text-amber-200"></div>
+      <div id="ui-recipe" class="text-[10px] font-bold px-1 text-sky-200 leading-tight"></div>
       <!-- Línea 2: Área, manos, galones en mostrador, % similitud y muestras de color -->
       <div class="flex items-center justify-between gap-1.5">
         <div class="flex items-center gap-1.5 text-xs font-bold text-white min-w-0">
@@ -193,8 +194,33 @@
     <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">📋</button>
     <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🛠️</button>
     <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🧽</button>
+    <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-12 h-11 rounded-xl text-xl font-extrabold btn-action">❓</button>
     <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
     <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+  </div>
+
+  <!-- Ayuda -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-sm p-4 border border-white/15">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+        <h3 class="font-extrabold text-sm text-amber-400">❓ Cómo jugar</h3>
+        <button type="button" onclick="toggleHelp(false)" class="w-7 h-7 rounded-lg bg-white/10 text-slate-300 hover:text-white font-bold">&times;</button>
+      </div>
+      <div class="space-y-2 text-[12px] text-slate-200 max-h-[65vh] overflow-y-auto leading-snug">
+        <p><b>1. Pigmentos:</b> toca los frascos del mesón. Cada toque suma 1 dosis.</p>
+        <p><b>2. Tintométrica:</b> tócala para agitar hasta 80% o más (95% para el bono).</p>
+        <p><b>3. Pared:</b> desliza el dedo para pintar hasta 75% o más.</p>
+        <p><b>4. Material:</b> toca cuñetes (5 gal) o galones (1 gal) de los estantes.</p>
+        <p><b>5. Entrega:</b> toca el timbre dorado o al cliente.</p>
+        <p><b>🎨 Pintura lista (+30%):</b> mezcla ≥95% y color 3% por encima de lo pedido.</p>
+        <p><b>⏱️ Bono rápido (+25%):</b> con contrarreloj activo, entrega antes de la mitad del tiempo.</p>
+        <p><b>🔥 Racha:</b> cada entrega perfecta sube el multiplicador. Un fallo lo reinicia.</p>
+        <p><b>📋 Recetas:</b> muestra cómo mezclar cada color.</p>
+        <p><b>🎚️ Nv:</b> cambia la dificultad (aplica al próximo pedido).</p>
+        <p><b>🧍 Pintor:</b> tócalo una vez para hablarle. Tres toques seguidos lo molestan.</p>
+        <p><b>🖐️ Pisos:</b> toca el piso vacío para que el pintor camine hasta ahí.</p>
+      </div>
+    </div>
   </div>
 
   <!-- Tablero de recetas de color -->
@@ -1056,7 +1082,7 @@
       // 5 Dispensadores 3D de pigmentos sobre el borde frontal del mostrador
       PIGMENTS.forEach((p, idx) => {
         const dispGroup = new THREE.Group();
-        const POS = [[-1.95, 1.0], [-1.2, 1.0], [-0.45, 1.0], [-1.55, 0.25], [-0.8, 0.25]];
+        const POS = [[-2.0, 1.05], [-0.9, 1.05], [0.2, 1.05], [-1.45, 0.1], [-0.35, 0.1]];
         const [dx, dz] = POS[idx];
         dispGroup.position.set(dx, 1.04, dz);
 
@@ -1516,7 +1542,7 @@
       currentArchetype = CHARACTER_ARCHETYPES[Math.floor(Math.random() * CHARACTER_ARCHETYPES.length)];
       const quote = currentArchetype.quotes[Math.floor(Math.random() * currentArchetype.quotes.length)];
 
-      let baseReward = Math.round((45 + totalGallons * 14) * D.mult);
+      let baseReward = Math.round((45 + totalGallons * 14) * D.mult * 1.25);
       if (state.upgrades.roller) baseReward = Math.round(baseReward * 1.2);
       if (state.upgrades.airless) baseReward = Math.round(baseReward * 1.35);
 
@@ -1682,6 +1708,13 @@
       const cun = Math.floor(need / 5), gal = need % 5;
       el.textContent = `🛢️ Preparar ${need} gal → ${cun} cuñete${cun !== 1 ? "s" : ""} + ${gal} galón${gal !== 1 ? "es" : ""} · Llevas ${have}`;
       el.className = `text-[11px] font-extrabold px-1 ${have === need ? "text-emerald-300" : "text-amber-200"}`;
+      const rEl = document.getElementById("ui-recipe");
+      if (rEl) {
+        const r = TARGET_RECIPES.find(x => x.name === currentOrder.colorName);
+        rEl.textContent = r
+          ? `🎨 Receta: ${PIGMENTS.filter(p => r.doses[p.id] > 0).map(p => r.doses[p.id] + " " + p.name).join(" + ")} · Bono 🎨 si mezclas ≥95%`
+          : "";
+      }
     }
 
     function updateCubicajePreview() {
@@ -1745,7 +1778,10 @@
         state.completed += 1;
         const mult = getStreakMultiplier();
         const speedBonus = (state.timerMode && orderTimeLeft > orderTimeLimit * 0.4) ? 1.25 : 1.0;
-        const earned = Math.round(currentOrder.reward * mult * speedBonus);
+        const pinturaLista = mixHomogeneity >= 95 && sim >= DIFF_LEVELS[difficulty - 1].sim + 3;
+        const listaBonus = pinturaLista ? 1.3 : 1.0;
+        const listaTag = pinturaLista ? " + 🎨 Pintura lista" : "";
+        const earned = Math.round(currentOrder.reward * mult * speedBonus * listaBonus);
         state.coins += earned;
         saveState();
 
@@ -1756,7 +1792,7 @@
         document.getElementById("ui-client-quote").textContent = `"¡Genial! Racha x${mult.toFixed(1)} 🔥"`;
 
         const speedTag = speedBonus > 1 ? " + Bono Rápido" : "";
-        showToast(`🎉 ¡Perfecto (${sim}%)! +${earned} 🪙 (Racha x${mult.toFixed(1)}${speedTag})`, "#10b981");
+        showToast(`🎉 ¡Perfecto (${sim}%)! +${earned} 🪙 (Racha x${mult.toFixed(1)}${speedTag}${listaTag})`, "#10b981");
         setTimeout(generateNewOrder, 1750);
       } else {
         if (state.streak > 0) {
@@ -1861,6 +1897,10 @@
       } else {
         modal.classList.add("hidden");
       }
+    }
+
+    function toggleHelp(open) {
+      document.getElementById("help-modal").classList.toggle("hidden", !open);
     }
 
     function toggleRecipes(open) {
