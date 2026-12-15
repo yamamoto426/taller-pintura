@@ -1,0 +1,2582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Taller de Pintura 3D - Simulador Tycoon</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 35;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .btn-action {
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn-action:active {
+      transform: scale(0.94);
+    }
+
+    #guide-pill {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom, 10px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #order-banner {
+      transition: opacity 0.2s ease;
+    }
+
+    body.clean-view #order-banner,
+    body.clean-view #guide-pill {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#141a22">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+  <!-- Contenedor 3D principal -->
+  <div id="canvas-container"></div>
+  <!-- Canvas 2D para confetis -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Banner de diagnóstico en caso de fallo -->
+  <div id="error-banner" class="hidden fixed inset-0 z-50 bg-slate-950/95 flex flex-col items-center justify-center p-6 text-center">
+    <div class="text-4xl mb-3">⚠️</div>
+    <h2 class="text-lg font-extrabold text-amber-400 mb-2">No se pudo iniciar el motor 3D</h2>
+    <p id="error-detail" class="text-xs text-slate-300 max-w-xs mb-4">Comprueba tu conexión a internet o recarga la vista previa.</p>
+    <button type="button" onclick="location.reload()" class="bg-amber-500 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs">Reintentar</button>
+  </div>
+
+  <!-- 1. Barra Superior en Una Sola Fila (top: 8px) -->
+  <header class="fixed top-2 left-2 right-2 z-20 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar flex-nowrap pointer-events-none max-w-3xl mx-auto">
+    <div class="flex items-center gap-1 flex-nowrap pointer-events-auto shrink-0">
+      <div class="glass-panel px-2 py-1 rounded-xl flex items-center gap-1 text-amber-400 font-extrabold text-[11px] whitespace-nowrap">
+        <span>🪙</span>
+        <span id="ui-coins">100</span>
+      </div>
+      <div id="ui-streak-badge" class="glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-[11px] whitespace-nowrap" title="Bonificación por racha">
+        <span>🔥</span>
+        <span id="ui-streak-mult">x1.0</span>
+      </div>
+      <button type="button" onclick="toggleTimerMode()" id="btn-timer-toggle" title="Activar/desactivar contrarreloj" class="glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap">
+        <span>⏱️</span>
+        <span id="ui-timer-label">OFF</span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1 flex-nowrap pointer-events-auto shrink-0">
+      <button type="button" onclick="toggleCleanView()" id="btn-eye" title="Ocultar/Mostrar menús" class="glass-panel px-2 py-1 rounded-xl text-slate-200 hover:text-white btn-action text-xs font-bold">
+        👁️
+      </button>
+      <button type="button" onclick="resetCamera()" title="Centrar cámara" class="glass-panel px-2 py-1 rounded-xl text-slate-200 hover:text-white btn-action text-xs font-bold">
+        🎥
+      </button>
+      <button type="button" onclick="toggleShop(true)" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-xl shadow-lg btn-action text-[11px] flex items-center gap-1 whitespace-nowrap">
+        <span>🛠️</span>
+        <span>Tienda</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 2. Tarjeta de Pedido Compacta de 2 Líneas (top: 46px) -->
+  <section id="order-banner" class="fixed top-[46px] left-2 right-2 z-10 max-w-xl mx-auto pointer-events-none">
+    <div class="glass-panel rounded-xl px-2.5 py-1.5 border-l-4 border-l-amber-400 pointer-events-auto relative overflow-hidden">
+      <div id="timer-bar-wrap" class="hidden absolute top-0 left-0 right-0 h-1 bg-slate-800">
+        <div id="timer-bar-fill" class="h-full bg-emerald-400 transition-all duration-100" style="width: 100%"></div>
+      </div>
+
+      <!-- Línea 1: Cliente, frase y recompensa -->
+      <div class="flex items-center justify-between gap-1.5 text-[10px] leading-tight mb-0.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span id="ui-client-name" class="font-extrabold text-amber-300 shrink-0">Finn Brocha</span>
+          <span id="ui-timer-countdown" class="hidden text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0">35s</span>
+          <span id="ui-client-quote" class="text-slate-300 italic whitespace-normal leading-tight">"¡Listo para pintar!"</span>
+        </div>
+        <span id="ui-reward" class="text-amber-400 font-extrabold bg-amber-400/15 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">+0 🪙</span>
+      </div>
+
+      <div id="ui-need" class="text-[11px] font-extrabold px-1 text-amber-200"></div>
+      <!-- Línea 2: Área, manos, galones en mostrador, % similitud y muestras de color -->
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-white min-w-0">
+          <span class="bg-white/10 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap shrink-0">
+            📐 <span id="ui-area">0 m²</span> · <span id="ui-coats" class="text-sky-300">2</span>m
+          </span>
+          <span id="ui-color-name" class="truncate text-amber-100 text-[11px] font-bold">-</span>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <span id="ui-counter-gal-badge" style="display:none" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 border border-sky-400/30 whitespace-nowrap" title="Material apilado en el mostrador">
+            🛢️ 0gal
+          </span>
+          <span id="ui-match-badge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+            0%
+          </span>
+          <div class="flex items-center gap-1" title="Tu mezcla vs Color pedido">
+            <div id="ui-current-swatch" class="w-4 h-4 rounded border border-white/60 shadow-inner" style="background: #f8fafc"></div>
+            <span class="text-[9px] text-slate-400">➔</span>
+            <div id="ui-target-swatch" class="w-5 h-5 rounded-md border-2 border-white shadow"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Píldora Guía Contextual Diegética (sin botones +/- ni panel grande) -->
+  <div id="guide-pill" class="pointer-events-none max-w-[92vw]">
+    <div class="glass-panel px-3.5 py-1.5 rounded-full border border-amber-400/35 flex items-center gap-2 shadow-xl">
+      <span id="guide-icon" class="text-sm">🎨</span>
+      <span id="guide-text" class="text-[11px] font-extrabold text-amber-100 whitespace-nowrap truncate">1. Toca los frascos de pigmento en el mesón</span>
+    </div>
+  </div>
+
+  <!-- Notificación Flotante Central -->
+  <div id="toast-msg" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 glass-panel px-4 py-2 rounded-xl text-center font-extrabold text-xs border-2 border-amber-400 opacity-0 pointer-events-none transition-all duration-200 max-w-[90vw] shadow-2xl"></div>
+
+  <!-- Zoom del taller -->
+  <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
+    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-11 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
+    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-11 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+  </div>
+
+  <!-- Modal Tienda de Mejoras 3D -->
+  <div id="shop-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-sm p-4 border border-white/15">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+        <h3 class="font-extrabold text-sm text-amber-400 flex items-center gap-1.5">
+          <span>🛠️</span> Mejoras del Taller 3D
+        </h3>
+        <button type="button" onclick="toggleShop(false)" class="w-7 h-7 rounded-lg bg-white/10 text-slate-300 hover:text-white font-bold">&times;</button>
+      </div>
+      <div id="shop-items-list" class="space-y-2.5 max-h-[60vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. CARGADOR DE THREE.JS CON FALLBACK EN CADENA
+    // ==========================================
+    const THREE_CDNS = [
+      "./js/vendor/three.min.js",
+      "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+      "https://unpkg.com/three@0.128.0/build/three.min.js",
+      "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+    ];
+
+    function loadThreeWithFallback(index = 0) {
+      return new Promise((resolve, reject) => {
+        if (window.THREE) {
+          resolve(window.THREE);
+          return;
+        }
+        if (index >= THREE_CDNS.length) {
+          reject(new Error("No se pudo descargar Three.js desde los servidores CDN."));
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = THREE_CDNS[index];
+        script.async = true;
+        script.onload = () => {
+          if (window.THREE) resolve(window.THREE);
+          else loadThreeWithFallback(index + 1).then(resolve).catch(reject);
+        };
+        script.onerror = () => {
+          script.remove();
+          loadThreeWithFallback(index + 1).then(resolve).catch(reject);
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    // ==========================================
+    // 2. CONFIGURACIÓN DE PIGMENTOS, RECETAS Y CLIENTES
+    // ==========================================
+    const PIGMENTS = [
+      { id: "white",  short: "BCO", name: "Blanco",   hex: "#f8fafc", r: 248, g: 250, b: 252 },
+      { id: "black",  short: "NEG", name: "Negro",    hex: "#1e293b", r: 30,  g: 41,  b: 59  },
+      { id: "red",    short: "ROJ", name: "Rojo",     hex: "#dc2626", r: 220, g: 38,  b: 38  },
+      { id: "yellow", short: "AMA", name: "Amarillo", hex: "#eab308", r: 234, g: 179, b: 8   },
+      { id: "blue",   short: "AZU", name: "Azul",     hex: "#2563eb", r: 37,  g: 99,  b: 235 }
+    ];
+
+    const TARGET_RECIPES = [
+      { name: "Blanco Hueso",    doses: { white: 3, black: 0, red: 0, yellow: 1, blue: 0 } },
+      { name: "Gris Concreto",   doses: { white: 2, black: 1, red: 0, yellow: 0, blue: 0 } },
+      { name: "Terracota",       doses: { white: 1, black: 0, red: 2, yellow: 1, blue: 0 } },
+      { name: "Azul Cielo",      doses: { white: 2, black: 0, red: 0, yellow: 0, blue: 1 } },
+      { name: "Verde Bosque",    doses: { white: 0, black: 0, red: 0, yellow: 2, blue: 2 } },
+      { name: "Verde Menta",     doses: { white: 2, black: 0, red: 0, yellow: 1, blue: 1 } },
+      { name: "Naranja Ocre",    doses: { white: 0, black: 0, red: 2, yellow: 2, blue: 0 } },
+      { name: "Morado Real",     doses: { white: 1, black: 0, red: 2, yellow: 0, blue: 2 } },
+      { name: "Rosa Pastel",     doses: { white: 3, black: 0, red: 1, yellow: 0, blue: 0 } },
+      { name: "Carbón Profundo", doses: { white: 1, black: 3, red: 0, yellow: 0, blue: 0 } }
+    ];
+
+    const CHARACTER_ARCHETYPES = [
+      {
+        name: "Finn Brocha",
+        hoodColor: 0xffffff,
+        suitColor: 0x65a30d,
+        pantsColor: 0x3f6212,
+        packColor: 0x334155,
+        ears: "rabbit",
+        quotes: ["¡Matemático! Necesito este tono.", "¡Vamos a darle color a esa sala!"]
+      },
+      {
+        name: "Pika Rodillo",
+        hoodColor: 0xfacc15,
+        suitColor: 0xeab308,
+        pantsColor: 0x713f12,
+        packColor: 0x0284c7,
+        ears: "rabbit",
+        quotes: ["¡Rápido y con buen acabado!", "¿Tienes este tono en vinilo tipo 1?"]
+      },
+      {
+        name: "Osa Celeste",
+        hoodColor: 0x38bdf8,
+        suitColor: 0xf97316,
+        pantsColor: 0x475569,
+        packColor: 0xb91c1c,
+        ears: "bear",
+        quotes: ["¡Qué buen taller tienes aquí!", "Calcula bien los cuñetes, porfa."]
+      },
+      {
+        name: "Gato Blanco",
+        hoodColor: 0xf1f5f9,
+        suitColor: 0x5eead4,
+        pantsColor: 0x334155,
+        packColor: 0xf59e0b,
+        ears: "cat",
+        quotes: ["¡Miau! Busco un color impecable.", "Sin desperdicio de pintura, maestro."]
+      },
+      {
+        name: "Capucha Solar",
+        hoodColor: 0xf59e0b,
+        suitColor: 0xd97706,
+        pantsColor: 0xb45309,
+        packColor: 0x475569,
+        ears: "round",
+        quotes: ["¡Fachada lista para estrenar!", "Confío en tu ojo tintométrico."]
+      }
+    ];
+
+    const UPGRADES = [
+      {
+        id: "roller",
+        name: "Rodillo Antigota Pro",
+        desc: "+20% monedas por pedido y +5s extra en modo contrarreloj.",
+        cost: 120
+      },
+      {
+        id: "shelf",
+        name: "Estante de Pigmentos Extra",
+        desc: "Desbloquea proyectos medianos (hasta 90 m²) con mejor pago.",
+        cost: 240
+      },
+      {
+        id: "airless",
+        name: "Equipo Airless Industrial",
+        desc: "Desbloquea fachadas grandes (hasta 150 m²) y +35% ganancia.",
+        cost: 420
+      }
+    ];
+
+    let state = {
+      coins: 100,
+      completed: 0,
+      streak: 0,
+      timerMode: false,
+      upgrades: { roller: false, shelf: false, airless: false }
+    };
+
+    try {
+      const raw = window.localStorage ? localStorage.getItem("tallerPintura3D_v7") : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.coins === "number") {
+          state = {
+            coins: parsed.coins,
+            completed: parsed.completed || 0,
+            streak: parsed.streak || 0,
+            timerMode: !!parsed.timerMode,
+            upgrades: { ...state.upgrades, ...(parsed.upgrades || {}) }
+          };
+        }
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        if (window.localStorage) {
+          localStorage.setItem("tallerPintura3D_v7", JSON.stringify(state));
+        }
+      } catch (e) {}
+      updateHUD();
+    }
+
+    // ==========================================
+    // 3. MOTOR DE SONIDO (WEB AUDIO API)
+    // ==========================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type, duration, delay = 0, vol = 0.12, slideTo = null) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playSfx(event) {
+      if (event === "pigment") {
+        playTone(390, "sine", 0.11, 0, 0.12, 640);
+      } else if (event === "bucket") {
+        playTone(165, "triangle", 0.09, 0, 0.14, 95);
+      } else if (event === "clear") {
+        playTone(680, "sawtooth", 0.08, 0, 0.07, 190);
+        playTone(320, "sine", 0.14, 0.07, 0.08, 140);
+      } else if (event === "shake") {
+        playTone(120, "sawtooth", 0.09, 0.00, 0.11, 185);
+        playTone(150, "triangle", 0.09, 0.08, 0.11, 220);
+        playTone(190, "sine", 0.11, 0.15, 0.10, 260);
+      } else if (event === "bell") {
+        playTone(1318.5, "sine", 0.45, 0.00, 0.18);
+        playTone(2637.0, "sine", 0.30, 0.01, 0.08);
+      } else if (event === "roll") {
+        playTone(210, "triangle", 0.06, 0, 0.04, 260);
+      } else if (event === "tick") {
+        playTone(880, "sine", 0.05, 0, 0.06);
+      } else if (event === "success") {
+        playTone(523.25, "triangle", 0.16, 0.00, 0.16);
+        playTone(659.25, "triangle", 0.16, 0.10, 0.16);
+        playTone(783.99, "triangle", 0.18, 0.20, 0.16);
+        playTone(1046.50, "sine", 0.38, 0.30, 0.18);
+      } else if (event === "error") {
+        playTone(210, "sawtooth", 0.18, 0.00, 0.12, 165);
+        playTone(165, "sawtooth", 0.24, 0.15, 0.12, 125);
+      }
+    }
+
+    // ==========================================
+    // 4. MEZCLA DE COLORES Y SIMILITUD
+    // ==========================================
+    function computeMixedRGB(dosesObj) {
+      let total = 0;
+      let rSum = 0, gSum = 0, bSum = 0;
+      PIGMENTS.forEach(p => {
+        const count = dosesObj[p.id] || 0;
+        if (count > 0) {
+          total += count;
+          rSum += p.r * count;
+          gSum += p.g * count;
+          bSum += p.b * count;
+        }
+      });
+
+      if (total === 0) {
+        return { r: 248, g: 250, b: 252, hex: "#f8fafc", num: 0xf8fafc, totalDoses: 0 };
+      }
+
+      const r = Math.round(rSum / total);
+      const g = Math.round(gSum / total);
+      const b = Math.round(bSum / total);
+      const num = (r << 16) | (g << 8) | b;
+      const hex = "#" + num.toString(16).padStart(6, "0");
+      return { r, g, b, hex, num, totalDoses: total };
+    }
+
+    function calculateColorSimilarity(c1, c2) {
+      const dr = c1.r - c2.r;
+      const dg = c1.g - c2.g;
+      const db = c1.b - c2.b;
+      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+      const maxDist = 441.67;
+      return Math.max(0, Math.min(100, Math.round((1 - dist / maxDist) * 100)));
+    }
+
+    // ==========================================
+    // 5. VARIABLES GLOBALES DE ESCENA 3D
+    // ==========================================
+    let scene, camera, renderer;
+    let sampleWallMesh, sampleWallMat, tankLiquidMat;
+    let bucketsGroup, toolsGroup, clientGroup, confetti3DGroup, fxGroup;
+    let tintMachineGroup, tintTankMesh, tintAgitatorMesh, tintReadyRingMat;
+    let handRollerGroup, handRollerFoamMat, serviceBellGroup;
+    let dispenserRigs = {};
+    let shelfPulseBadgeLeft, shelfPulseBadgeBack;
+    let interactiveObjects = [];
+    let bounceAnimations = [];
+    let flyingProjectiles = [];
+    let dropletParticles = [];
+
+    // Textura dinámica del lienzo de pared para pintado con rodillo 3D
+    let wallPaintCanvas, wallPaintCtx, wallPaintTexture;
+    const wallGridCols = 16;
+    const wallGridRows = 12;
+    const wallPaintedCells = new Uint8Array(wallGridCols * wallGridRows);
+    let wallCoveragePct = 0;
+    let isPaintingWall = false;
+    let lastRollSoundTime = 0;
+
+    // Estado de homogenización de la tintométrica
+    let mixHomogeneity = 0;
+    let machineShakeTimer = 0;
+
+    let clientRig = null;
+    let woodMat, metalMat;
+
+    let currentOrder = null;
+    let currentArchetype = CHARACTER_ARCHETYPES[0];
+    let pigmentDoses = { white: 0, black: 0, red: 0, yellow: 0, blue: 0 };
+    let mixedRGB = { r: 248, g: 250, b: 252, hex: "#f8fafc", num: 0xf8fafc, totalDoses: 0 };
+    let selectedCunetes = 0;
+    let selectedGallons = 0;
+    let isCleanView = false;
+
+    // Contrarreloj
+    let orderTimeLimit = 35;
+    let orderTimeLeft = 35;
+    let lastTickSecond = -1;
+
+    // Comportamiento e interacción del cliente
+    let clientMood = "happy";
+    let clientMoodTimer = 0;
+    let clientTargetX = -2.15;
+    let clientBehavior = "idle";
+    let clientBehaviorTimer = 2.4;
+    let clientHeadTargetYaw = 0;
+    let clientHeadTargetPitch = 0;
+    let clientHopPhase = 0;
+
+    // Cámara orbital suave
+    let camYaw = 0;
+    let camPitch = 0.06;
+    let targetYaw = 0;
+    let camZoom = 1;
+    let targetPitch = 0.06;
+
+    // ==========================================
+    // 6. TEXTURAS Y CONSTRUCCIÓN DEL DIORAMA 3D
+    // ==========================================
+    function getViewportDimensions() {
+      const container = document.getElementById("canvas-container");
+      const w = (container && container.clientWidth) || window.innerWidth || document.documentElement.clientWidth || 360;
+      const h = (container && container.clientHeight) || window.innerHeight || document.documentElement.clientHeight || 640;
+      return { width: Math.max(200, w), height: Math.max(200, h) };
+    }
+
+    function createSignTexture(title, subtitle, bgHex, textHex) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = textHex;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 240, 112);
+
+      ctx.fillStyle = textHex;
+      ctx.font = "bold 24px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(title, 128, 54);
+      ctx.font = "bold 26px Inter, sans-serif";
+      ctx.fillText(subtitle, 128, 94);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createClockTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(64, 64, 58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#1e293b";
+      ctx.stroke();
+
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(64, 64);
+      ctx.lineTo(64, 28);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(64, 64);
+      ctx.lineTo(94, 64);
+      ctx.stroke();
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createStripeNumberTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(0, 0, 256, 512);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 130px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("01", 128, 430);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function createFloatingTagTexture(text, bgColor) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(4, 4, 248, 56);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, 248, 56);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 24px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(text, 128, 40);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    function initWallPaintCanvas() {
+      wallPaintCanvas = document.createElement("canvas");
+      wallPaintCanvas.width = 256;
+      wallPaintCanvas.height = 192;
+      wallPaintCtx = wallPaintCanvas.getContext("2d");
+      wallPaintTexture = new THREE.CanvasTexture(wallPaintCanvas);
+      resetWallPaintCanvas();
+    }
+
+    function resetWallPaintCanvas() {
+      if (!wallPaintCtx || !wallPaintTexture) return;
+      wallPaintCtx.fillStyle = "#f4f1ea";
+      wallPaintCtx.fillRect(0, 0, 256, 192);
+      wallPaintCtx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      wallPaintCtx.lineWidth = 3;
+      wallPaintCtx.setLineDash([8, 6]);
+      wallPaintCtx.strokeRect(12, 12, 232, 168);
+      wallPaintCtx.setLineDash([]);
+      wallPaintTexture.needsUpdate = true;
+
+      wallPaintedCells.fill(0);
+      wallCoveragePct = 0;
+      updateContextualGuide();
+    }
+
+    function paintWallAtUV(u, v) {
+      if (!wallPaintCtx || !wallPaintTexture) return;
+      const cx = Math.max(0, Math.min(256, u * 256));
+      const cy = Math.max(0, Math.min(192, (1 - v) * 192));
+
+      wallPaintCtx.fillStyle = mixedRGB.hex;
+      wallPaintCtx.fillRect(cx - 24, cy - 16, 48, 32);
+      wallPaintTexture.needsUpdate = true;
+
+      const colMin = Math.max(0, Math.floor(((cx - 22) / 256) * wallGridCols));
+      const colMax = Math.min(wallGridCols - 1, Math.floor(((cx + 22) / 256) * wallGridCols));
+      const rowMin = Math.max(0, Math.floor(((cy - 14) / 192) * wallGridRows));
+      const rowMax = Math.min(wallGridRows - 1, Math.floor(((cy + 14) / 192) * wallGridRows));
+
+      let filled = 0;
+      for (let r = rowMin; r <= rowMax; r++) {
+        for (let c = colMin; c <= colMax; c++) {
+          wallPaintedCells[r * wallGridCols + c] = 1;
+        }
+      }
+      for (let i = 0; i < wallPaintedCells.length; i++) {
+        if (wallPaintedCells[i]) filled++;
+      }
+      wallCoveragePct = Math.min(100, Math.round((filled / wallPaintedCells.length) * 100));
+      updateContextualGuide();
+
+      if (handRollerGroup) {
+        const wx = -1.3 + (u - 0.5) * 2.45;
+        const wy = 2.35 + (v - 0.5) * 1.65;
+        handRollerGroup.position.set(wx, wy, -4.08);
+        handRollerGroup.rotation.z = Math.sin(u * 14) * 0.18;
+      }
+
+      const now = performance.now();
+      if (now - lastRollSoundTime > 120) {
+        lastRollSoundTime = now;
+        playSfx("roll");
+      }
+    }
+
+    function updateContextualGuide() {
+      const iconEl = document.getElementById("guide-icon");
+      const textEl = document.getElementById("guide-text");
+      if (!iconEl || !textEl || !currentOrder) return;
+
+      const totalGal = selectedCunetes * 5 + selectedGallons;
+      if (mixedRGB.totalDoses === 0) {
+        iconEl.textContent = "🎨";
+        textEl.textContent = "1. Toca los frascos de pigmento en el mesón";
+      } else if (mixHomogeneity < 80) {
+        iconEl.textContent = "🌀";
+        textEl.textContent = `2. Toca la tintométrica para agitar (${mixHomogeneity}%)`;
+      } else if (wallCoveragePct < 75) {
+        iconEl.textContent = "🖌️";
+        textEl.textContent = `3. Desliza el dedo en la pared (${wallCoveragePct}%)`;
+      } else if (totalGal === 0) {
+        iconEl.textContent = "🛢️";
+        textEl.textContent = `4. Toca cuñetes (5gal) o galones (1gal) en estantes`;
+      } else {
+        iconEl.textContent = "🔔";
+        textEl.textContent = `5. Toca el timbre dorado o al cliente (${totalGal} gal)`;
+      }
+    }
+
+    function spawnPigmentDroplet(startPos, colorHexNum) {
+      if (!fxGroup) return;
+      const drop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 8, 8),
+        new THREE.MeshBasicMaterial({ color: colorHexNum })
+      );
+      drop.position.copy(startPos);
+      fxGroup.add(drop);
+      dropletParticles.push({
+        mesh: drop,
+        start: startPos.clone(),
+        end: new THREE.Vector3(-2.15, 2.02, 0.52),
+        t: 0,
+        dur: 0.28
+      });
+    }
+
+    function spawnSteamPuff(originPos) {
+      if (!fxGroup) return;
+      for (let i = 0; i < 8; i++) {
+        const puff = new THREE.Mesh(
+          new THREE.SphereGeometry(0.07 + Math.random() * 0.05, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 })
+        );
+        puff.position.copy(originPos);
+        fxGroup.add(puff);
+        dropletParticles.push({
+          mesh: puff,
+          start: originPos.clone(),
+          end: originPos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.65 + Math.random() * 0.4, (Math.random() - 0.5) * 0.7)),
+          t: 0,
+          dur: 0.45,
+          isSteam: true
+        });
+      }
+    }
+
+    function launchContainerFly(startPos, endPos, kind, onComplete) {
+      if (!fxGroup) {
+        if (onComplete) onComplete();
+        return;
+      }
+      const grp = new THREE.Group();
+      const paintMat = new THREE.MeshLambertMaterial({ color: mixedRGB.num });
+      if (kind === "cunete") {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.42, 12), new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }));
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 12), paintMat);
+        l.position.y = 0.22;
+        grp.add(b, l);
+      } else {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.25, 12), metalMat);
+        const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.13, 12), paintMat);
+        grp.add(c, lb);
+      }
+      grp.position.copy(startPos);
+      fxGroup.add(grp);
+      flyingProjectiles.push({
+        mesh: grp,
+        start: startPos.clone(),
+        end: endPos.clone(),
+        t: 0,
+        dur: 0.34,
+        onComplete
+      });
+    }
+
+    function buildWorkshopEnvironment() {
+      interactiveObjects = [];
+      dispenserRigs = {};
+      woodMat = new THREE.MeshLambertMaterial({ color: 0xb47b44 });
+      metalMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+      const darkRackMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const shelfBoardMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+      const wallMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+      const floorMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+      const boxMat = new THREE.MeshLambertMaterial({ color: 0xd99b52 });
+
+      // Piso de concreto del diorama
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.3, 10.5), floorMat);
+      floor.position.set(-0.5, -0.15, -0.5);
+      scene.add(floor);
+
+      // Paredes en esquina
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 5.2, 0.25), wallMat);
+      backWall.position.set(-0.5, 2.6, -4.4);
+      scene.add(backWall);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 5.2, 10.5), wallMat);
+      leftWall.position.set(-6.1, 2.6, -0.5);
+      scene.add(leftWall);
+
+      // Zócalo de madera perimetral
+      const baseboardBack = new THREE.Mesh(new THREE.BoxGeometry(11.3, 0.24, 0.08), woodMat);
+      baseboardBack.position.set(-0.5, 0.12, -4.25);
+      const baseboardLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 10.3), woodMat);
+      baseboardLeft.position.set(-5.95, 0.12, -0.5);
+      scene.add(baseboardBack, baseboardLeft);
+
+      // Franja roja "01" en esquina derecha
+      const redStripeMat = new THREE.MeshLambertMaterial({ map: createStripeNumberTexture() });
+      const redStripe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.0, 0.06), redStripeMat);
+      redStripe.position.set(4.45, 2.55, -4.25);
+      scene.add(redStripe);
+
+      // Reloj de pared
+      const clockMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20),
+        new THREE.MeshLambertMaterial({ map: createClockTexture() })
+      );
+      clockMesh.rotation.x = Math.PI / 2;
+      clockMesh.position.set(0.35, 3.85, -4.24);
+      scene.add(clockMesh);
+
+      // Cartel técnico "RENDIMIENTO 10 m²/gal"
+      const signMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.72, 0.06),
+        new THREE.MeshLambertMaterial({ map: createSignTexture("RENDIMIENTO", "10 m²/gal", "#facc15", "#0f172a") })
+      );
+      signMesh.position.set(-1.3, 3.85, -4.24);
+      scene.add(signMesh);
+
+      // Toldo exterior amarillo y blanco en el borde frontal izquierdo
+      const awningGroup = new THREE.Group();
+      const stripeW = 0.42;
+      for (let i = 0; i < 8; i++) {
+        const isYellow = i % 2 === 0;
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.08, stripeW),
+          new THREE.MeshLambertMaterial({ color: isYellow ? 0xfacc15 : 0xf8fafc })
+        );
+        stripe.position.set(-6.45, 4.45, -2.2 + i * stripeW);
+        stripe.rotation.z = 0.38;
+        awningGroup.add(stripe);
+      }
+      scene.add(awningGroup);
+
+      // Unidad de aire acondicionado en la azotea del diorama
+      const acGroup = new THREE.Group();
+      const acBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.65, 0.8),
+        new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+      );
+      const acFan = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.05, 16),
+        darkRackMat
+      );
+      acFan.rotation.x = Math.PI / 2;
+      acFan.position.set(-0.2, 0, 0.41);
+      acGroup.add(acBody, acFan);
+      acGroup.position.set(-3.4, 5.52, -4.2);
+      scene.add(acGroup);
+
+      // Pared de muestra central con marco de madera y textura pintable
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.0, 0.1), woodMat);
+      frame.position.set(-1.3, 2.35, -4.24);
+      scene.add(frame);
+
+      initWallPaintCanvas();
+      sampleWallMat = new THREE.MeshLambertMaterial({ map: wallPaintTexture });
+      sampleWallMesh = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.75, 0.12), sampleWallMat);
+      sampleWallMesh.position.set(-1.3, 2.35, -4.22);
+      sampleWallMesh.userData = { type: "sample_wall" };
+      scene.add(sampleWallMesh);
+
+      // Rodillo 3D interactivo sobre la pared de muestra
+      handRollerGroup = new THREE.Group();
+      const rollerHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.42, 8), woodMat);
+      rollerHandle.position.set(0, -0.24, 0.05);
+      rollerHandle.rotation.x = 0.25;
+      const rollerWire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8), metalMat);
+      rollerWire.position.set(0.06, -0.02, 0.02);
+      handRollerFoamMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const rollerFoam = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.34, 12), handRollerFoamMat);
+      rollerFoam.rotation.z = Math.PI / 2;
+      rollerFoam.position.set(0, 0.08, 0);
+      handRollerGroup.add(rollerHandle, rollerWire, rollerFoam);
+      handRollerGroup.position.set(-2.15, 1.75, -4.08);
+      scene.add(handRollerGroup);
+
+      // ==========================================
+      // ESTANTERÍAS INDUSTRIALES INTERACTIVAS (RAYCASTING)
+      // ==========================================
+      const lidColors = [0xdc2626, 0x2563eb, 0xeab308, 0x10b981, 0xf97316, 0xa855f7];
+      const whiteBucketMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+
+      // 1. Estantería Izquierda (Cuñetes tocables de 5 galones)
+      const leftRack = new THREE.Group();
+      const postPositionsL = [
+        [-5.75, -3.5], [-5.75, -0.5], [-5.75, 2.5],
+        [-4.85, -3.5], [-4.85, -0.5], [-4.85, 2.5]
+      ];
+      postPositionsL.forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.6, 0.08), darkRackMat);
+        post.position.set(px, 1.8, pz);
+        leftRack.add(post);
+      });
+
+      [0.35, 1.45, 2.55].forEach((sy, levelIdx) => {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 6.1), shelfBoardMat);
+        board.position.set(-5.3, sy, -0.5);
+        leftRack.add(board);
+
+        for (let z = -3.1; z <= 2.1; z += 0.65) {
+          if (levelIdx === 2) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 0.52), boxMat);
+            box.position.set(-5.3, sy + 0.3, z);
+            leftRack.add(box);
+          } else {
+            const cColor = lidColors[Math.abs(Math.round(z * 3 + levelIdx)) % lidColors.length];
+            const unitGroup = new THREE.Group();
+            const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.44, 12), whiteBucketMat);
+            const lid = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.23, 0.23, 0.05, 12),
+              new THREE.MeshLambertMaterial({ color: cColor })
+            );
+            lid.position.y = 0.23;
+            unitGroup.add(bucket, lid);
+            unitGroup.position.set(-5.3, sy + 0.26, z);
+            bucket.userData = { type: "shelf_cunete", rootObj: unitGroup, baseY: sy + 0.26 };
+            lid.userData = { type: "shelf_cunete", rootObj: unitGroup, baseY: sy + 0.26 };
+            interactiveObjects.push(bucket, lid);
+            leftRack.add(unitGroup);
+          }
+        }
+      });
+      scene.add(leftRack);
+
+      const tagLeftMat = new THREE.SpriteMaterial({
+        map: createFloatingTagTexture("👆 +1 CUÑETE", "#0284c7"),
+        transparent: true
+      });
+      shelfPulseBadgeLeft = new THREE.Sprite(tagLeftMat);
+      shelfPulseBadgeLeft.position.set(-5.1, 3.45, -0.4);
+      shelfPulseBadgeLeft.scale.set(1.35, 0.34, 1);
+      scene.add(shelfPulseBadgeLeft);
+
+      // 2. Estantería Trasera Derecha (Galones tocables de 1 galón)
+      const backRack = new THREE.Group();
+      const postPositionsB = [
+        [0.5, -4.15], [1.8, -4.15], [3.0, -4.15],
+        [0.5, -3.45], [1.8, -3.45], [3.0, -3.45]
+      ];
+      postPositionsB.forEach(([px, pz]) => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.3, 0.08), darkRackMat);
+        post.position.set(px, 1.65, pz);
+        backRack.add(post);
+      });
+
+      [0.35, 1.35, 2.35].forEach((sy, levelIdx) => {
+        const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.07, 0.75), shelfBoardMat);
+        board.position.set(1.75, sy, -3.8);
+        backRack.add(board);
+
+        for (let x = 0.75; x <= 2.75; x += 0.4) {
+          const cColor = lidColors[Math.abs(Math.round(x * 4 + levelIdx)) % lidColors.length];
+          const canGroup = new THREE.Group();
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.3, 12), metalMat);
+          const band = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.144, 0.144, 0.14, 12),
+            new THREE.MeshLambertMaterial({ color: cColor })
+          );
+          canGroup.add(can, band);
+          canGroup.position.set(x, sy + 0.19, -3.8);
+          can.userData = { type: "shelf_gallon", rootObj: canGroup, baseY: sy + 0.19 };
+          band.userData = { type: "shelf_gallon", rootObj: canGroup, baseY: sy + 0.19 };
+          interactiveObjects.push(can, band);
+          backRack.add(canGroup);
+        }
+      });
+      scene.add(backRack);
+
+      const tagBackMat = new THREE.SpriteMaterial({
+        map: createFloatingTagTexture("👆 +1 GALÓN", "#d97706"),
+        transparent: true
+      });
+      shelfPulseBadgeBack = new THREE.Sprite(tagBackMat);
+      shelfPulseBadgeBack.position.set(1.75, 3.15, -3.7);
+      shelfPulseBadgeBack.scale.set(1.25, 0.32, 1);
+      scene.add(shelfPulseBadgeBack);
+
+      // ==========================================
+      // MOSTRADOR PRINCIPAL, TINTOMÉTRICA, DISPENSADORES Y TIMBRE 3D
+      // ==========================================
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.96, 1.32), woodMat);
+      counter.position.set(0.15, 0.48, 0.55);
+      scene.add(counter);
+
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.25, 0.08, 1.44), metalMat);
+      counterTop.position.set(0.15, 1.0, 0.55);
+      scene.add(counterTop);
+
+      // Máquina tintométrica 3D interactiva (izquierda del mesón)
+      tintMachineGroup = new THREE.Group();
+      tintMachineGroup.position.set(-2.15, 1.04, 0.52);
+
+      const machineBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.68, 0.72), darkRackMat);
+      machineBody.position.y = 0.34;
+      machineBody.userData = { type: "tint_machine" };
+
+      tankLiquidMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      tintTankMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.34, 16), tankLiquidMat);
+      tintTankMesh.position.y = 0.84;
+      tintTankMesh.userData = { type: "tint_machine" };
+
+      tintAgitatorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.06), metalMat);
+      tintAgitatorMesh.position.y = 1.03;
+      tintAgitatorMesh.userData = { type: "tint_machine" };
+
+      tintReadyRingMat = new THREE.MeshBasicMaterial({ color: 0x64748b });
+      const readyRing = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.024, 8, 20), tintReadyRingMat);
+      readyRing.rotation.x = Math.PI / 2;
+      readyRing.position.y = 0.69;
+
+      tintMachineGroup.add(machineBody, tintTankMesh, tintAgitatorMesh, readyRing);
+      interactiveObjects.push(machineBody, tintTankMesh, tintAgitatorMesh);
+      scene.add(tintMachineGroup);
+
+      // 5 Dispensadores 3D de pigmentos sobre el borde frontal del mostrador
+      PIGMENTS.forEach((p, idx) => {
+        const dispGroup = new THREE.Group();
+        const dx = -1.45 + idx * 0.42;
+        const dz = 0.96;
+        dispGroup.position.set(dx, 1.04, dz);
+
+        const bottleMat = new THREE.MeshLambertMaterial({ color: p.hex });
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.32, 14), bottleMat);
+        bottle.position.y = 0.16;
+
+        const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 12), metalMat);
+        nozzle.position.y = 0.39;
+
+        const bandMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        const doseRing = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 8, 16), bandMat);
+        doseRing.rotation.x = Math.PI / 2;
+        doseRing.position.y = 0.26;
+        doseRing.visible = false;
+
+        dispGroup.add(bottle, nozzle, doseRing);
+        const hitData = { type: "pigment_dispenser", pigmentId: p.id, rootObj: dispGroup, baseY: 1.04 };
+        bottle.userData = hitData;
+        nozzle.userData = hitData;
+        interactiveObjects.push(bottle, nozzle);
+
+        dispenserRigs[p.id] = {
+          group: dispGroup,
+          ring: doseRing,
+          ringMat: bandMat,
+          colorNum: parseInt(p.hex.replace("#", ""), 16)
+        };
+        scene.add(dispGroup);
+      });
+
+      // Esponja azul 3D limpiadora junto a la tintométrica
+      const spongeGroup = new THREE.Group();
+      spongeGroup.position.set(-1.62, 1.04, 0.22);
+      const spongeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.11, 0.2),
+        new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+      );
+      spongeMesh.position.y = 0.055;
+      spongeMesh.userData = { type: "purge_sponge", rootObj: spongeGroup, baseY: 1.04 };
+      spongeGroup.add(spongeMesh);
+      interactiveObjects.push(spongeMesh);
+      scene.add(spongeGroup);
+
+      // Timbre Dorado 3D de Entrega en el extremo derecho del mostrador
+      serviceBellGroup = new THREE.Group();
+      serviceBellGroup.position.set(2.35, 1.04, 0.88);
+      const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.05, 16), darkRackMat);
+      bellBase.position.y = 0.025;
+      const goldMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+      const bellCapMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), goldMat);
+      bellCapMesh.position.y = 0.05;
+      const bellPin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.07, 10), metalMat);
+      bellPin.position.y = 0.22;
+      serviceBellGroup.add(bellBase, bellCapMesh, bellPin);
+      const bellData = { type: "deliver_bell", rootObj: serviceBellGroup, baseY: 1.04 };
+      bellBase.userData = bellData;
+      bellCapMesh.userData = bellData;
+      bellPin.userData = bellData;
+      interactiveObjects.push(bellBase, bellCapMesh, bellPin);
+      scene.add(serviceBellGroup);
+
+      bucketsGroup = new THREE.Group();
+      scene.add(bucketsGroup);
+
+      toolsGroup = new THREE.Group();
+      scene.add(toolsGroup);
+
+      fxGroup = new THREE.Group();
+      scene.add(fxGroup);
+    }
+
+    function sync3DUpgrades() {
+      if (!toolsGroup) return;
+      toolsGroup.clear();
+
+      if (state.upgrades.roller) {
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.48), metalMat);
+        handle.rotation.z = Math.PI / 3;
+        handle.position.set(1.9, 1.14, 0.25);
+        const foam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.075, 0.075, 0.32, 12),
+          new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+        );
+        foam.rotation.x = Math.PI / 2;
+        foam.position.set(1.7, 1.23, 0.25);
+        toolsGroup.add(handle, foam);
+      }
+
+      if (state.upgrades.shelf) {
+        const extraShelf = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.45), woodMat);
+        extraShelf.position.set(3.8, 2.2, -3.95);
+        toolsGroup.add(extraShelf);
+
+        PIGMENTS.forEach((p, idx) => {
+          const tin = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12),
+            new THREE.MeshLambertMaterial({ color: p.hex })
+          );
+          tin.position.set(3.15 + idx * 0.32, 2.36, -3.95);
+          toolsGroup.add(tin);
+        });
+      }
+
+      if (state.upgrades.airless) {
+        const cart = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 0.85, 0.65),
+          new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+        );
+        cart.position.set(3.1, 0.42, 0.5);
+        const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.5, 14), metalMat);
+        hopper.position.set(3.1, 1.08, 0.5);
+        toolsGroup.add(cart, hopper);
+      }
+    }
+
+    function updateBuckets3D() {
+      if (!bucketsGroup) return;
+      interactiveObjects = interactiveObjects.filter(
+        obj => !obj.userData || (obj.userData.type !== "counter_cunete" && obj.userData.type !== "counter_gallon")
+      );
+      bucketsGroup.clear();
+
+      const whitePlastic = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+      const paintMat = new THREE.MeshLambertMaterial({ color: mixedRGB.num });
+
+      for (let i = 0; i < selectedCunetes; i++) {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const unit = new THREE.Group();
+        const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.42, 14), whitePlastic);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 14), paintMat);
+        lid.position.y = 0.22;
+        unit.add(bucket, lid);
+        const by = 1.25 + row * 0.44;
+        unit.position.set(-0.95 + col * 0.52, by, 0.38);
+        bucket.userData = { type: "counter_cunete" };
+        lid.userData = { type: "counter_cunete" };
+        interactiveObjects.push(bucket, lid);
+        bucketsGroup.add(unit);
+      }
+
+      for (let i = 0; i < selectedGallons; i++) {
+        const unit = new THREE.Group();
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.25, 12), metalMat);
+        const label = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.13, 12), paintMat);
+        unit.add(can, label);
+        unit.position.set(0.65 + i * 0.31, 1.16, 0.44);
+        can.userData = { type: "counter_gallon" };
+        label.userData = { type: "counter_gallon" };
+        interactiveObjects.push(can, label);
+        bucketsGroup.add(unit);
+      }
+    }
+
+    // ==========================================
+    // 7. PERSONAJE ESTILO VINYL TOY ARTICULADO
+    // ==========================================
+    let faceCanvas = null;
+    let faceTexture = null;
+
+    function drawCharacterFace(mood) {
+      if (!faceCanvas) {
+        faceCanvas = document.createElement("canvas");
+        faceCanvas.width = 128;
+        faceCanvas.height = 128;
+        faceTexture = new THREE.CanvasTexture(faceCanvas);
+      }
+      const ctx = faceCanvas.getContext("2d");
+      ctx.fillStyle = "#fde68a";
+      ctx.fillRect(0, 0, 128, 128);
+
+      ctx.fillStyle = "rgba(244, 63, 94, 0.28)";
+      ctx.beginPath();
+      ctx.arc(32, 68, 9, 0, Math.PI * 2);
+      ctx.arc(96, 68, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#1e293b";
+      ctx.fillStyle = "#1e293b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+
+      if (mood === "celebrating") {
+        ctx.beginPath();
+        ctx.arc(42, 56, 7, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(86, 56, 7, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(64, 70, 12, 0, Math.PI);
+        ctx.fill();
+      } else if (mood === "sad") {
+        ctx.beginPath();
+        ctx.arc(42, 58, 5, 0, Math.PI * 2);
+        ctx.arc(86, 58, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(64, 84, 10, Math.PI, 0);
+        ctx.stroke();
+      } else if (mood === "thinking") {
+        ctx.beginPath();
+        ctx.arc(42, 54, 5, 0, Math.PI * 2);
+        ctx.arc(86, 54, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(64, 76, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mood === "impatient") {
+        ctx.beginPath();
+        ctx.moveTo(34, 46); ctx.lineTo(50, 50);
+        ctx.moveTo(94, 46); ctx.lineTo(78, 50);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(42, 56, 5, 0, Math.PI * 2);
+        ctx.arc(86, 56, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(54, 76); ctx.lineTo(74, 76);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(42, 56, 5, 0, Math.PI * 2);
+        ctx.arc(86, 56, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(64, 70, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+
+      if (faceTexture) faceTexture.needsUpdate = true;
+    }
+
+    function buildStylizedClient(archetype) {
+      if (!clientGroup) return;
+      clientGroup.clear();
+
+      drawCharacterFace("happy");
+
+      const root = new THREE.Group();
+      const hoodMat = new THREE.MeshLambertMaterial({ color: archetype.hoodColor });
+      const suitMat = new THREE.MeshLambertMaterial({ color: archetype.suitColor });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: archetype.pantsColor });
+      const packMat = new THREE.MeshLambertMaterial({ color: archetype.packColor });
+      const faceMat = new THREE.MeshLambertMaterial({ map: faceTexture });
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.68, 14), suitMat);
+      torso.position.y = 0.82;
+      root.add(torso);
+
+      const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.24), packMat);
+      backpack.position.set(0, 0.86, -0.32);
+      const brushHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65), woodMat);
+      brushHandle.position.set(0.16, 1.15, -0.36);
+      brushHandle.rotation.z = -0.25;
+      const brushTip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.16, 0.06),
+        new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      );
+      brushTip.position.set(0.24, 1.48, -0.36);
+      brushTip.rotation.z = -0.25;
+      root.add(backpack, brushHandle, brushTip);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 1.44;
+
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 16), hoodMat);
+      headGroup.add(hood);
+
+      const faceFront = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 16), faceMat);
+      faceFront.position.set(0, -0.02, 0.11);
+      faceFront.rotation.y = -Math.PI / 2;
+      headGroup.add(faceFront);
+
+      if (archetype.ears === "rabbit") {
+        const earGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.34, 10);
+        const earL = new THREE.Mesh(earGeo, hoodMat);
+        const earR = new THREE.Mesh(earGeo, hoodMat);
+        earL.position.set(-0.14, 0.42, 0);
+        earR.position.set(0.14, 0.42, 0);
+        headGroup.add(earL, earR);
+      } else if (archetype.ears === "bear") {
+        const earGeo = new THREE.SphereGeometry(0.09, 10, 10);
+        const earL = new THREE.Mesh(earGeo, hoodMat);
+        const earR = new THREE.Mesh(earGeo, hoodMat);
+        earL.position.set(-0.24, 0.28, 0);
+        earR.position.set(0.24, 0.28, 0);
+        headGroup.add(earL, earR);
+      } else if (archetype.ears === "cat") {
+        const earGeo = new THREE.ConeGeometry(0.09, 0.22, 4);
+        const earL = new THREE.Mesh(earGeo, hoodMat);
+        const earR = new THREE.Mesh(earGeo, hoodMat);
+        earL.position.set(-0.2, 0.36, 0);
+        earR.position.set(0.2, 0.36, 0);
+        headGroup.add(earL, earR);
+      }
+      root.add(headGroup);
+
+      const armGeo = new THREE.CylinderGeometry(0.07, 0.06, 0.48, 10);
+      const leftArm = new THREE.Mesh(armGeo, suitMat);
+      leftArm.position.set(-0.36, 0.86, 0);
+      const rightArm = new THREE.Mesh(armGeo, suitMat);
+      rightArm.position.set(0.36, 0.86, 0);
+      root.add(leftArm, rightArm);
+
+      const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.46, 10);
+      const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+      leftLeg.position.set(-0.14, 0.24, 0);
+      const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+      rightLeg.position.set(0.14, 0.24, 0);
+      root.add(leftLeg, rightLeg);
+
+      interactiveObjects = interactiveObjects.filter(o => !o.userData || o.userData.type !== "deliver_client");
+      [torso, hood, faceFront].forEach(part => {
+        part.userData = { type: "deliver_client" };
+        interactiveObjects.push(part);
+      });
+
+      clientGroup.add(root);
+      clientRig = { root, headGroup, leftArm, rightArm, leftLeg, rightLeg };
+    }
+
+    // ==========================================
+    // 8. CONFETIS 3D Y 2D
+    // ==========================================
+    let confetti3DParticles = [];
+    let confetti2DParticles = [];
+    let confettiCanvas = null;
+    let confettiCtx = null;
+
+    function setupConfetti2D() {
+      confettiCanvas = document.getElementById("confetti-canvas");
+      if (!confettiCanvas) return;
+      confettiCtx = confettiCanvas.getContext("2d");
+      const syncSize = () => {
+        confettiCanvas.width = window.innerWidth;
+        confettiCanvas.height = window.innerHeight;
+      };
+      syncSize();
+      window.addEventListener("resize", syncSize);
+    }
+
+    function launchConfettiCelebration() {
+      const colors = [0xfacc15, 0x10b981, 0x38bdf8, 0xf43f5e, 0xa855f7, 0xf97316];
+      const hexColors = ["#facc15", "#10b981", "#38bdf8", "#f43f5e", "#a855f7", "#f97316"];
+
+      if (confetti3DGroup && clientGroup) {
+        const geo = new THREE.PlaneGeometry(0.11, 0.06);
+        for (let i = 0; i < 42; i++) {
+          const mat = new THREE.MeshBasicMaterial({
+            color: colors[i % colors.length],
+            side: THREE.DoubleSide
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(
+            clientGroup.position.x + (Math.random() - 0.5) * 0.8,
+            1.7 + Math.random() * 0.5,
+            clientGroup.position.z + (Math.random() - 0.5) * 0.8
+          );
+          confetti3DGroup.add(mesh);
+          confetti3DParticles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 3.4,
+            vy: 2.8 + Math.random() * 2.6,
+            vz: (Math.random() - 0.5) * 3.4,
+            rx: (Math.random() - 0.5) * 12,
+            ry: (Math.random() - 0.5) * 12,
+            life: 1.9
+          });
+        }
+      }
+
+      if (confettiCanvas) {
+        const w = confettiCanvas.width || window.innerWidth;
+        const h = confettiCanvas.height || window.innerHeight;
+        for (let i = 0; i < 65; i++) {
+          confetti2DParticles.push({
+            x: w * 0.5 + (Math.random() - 0.5) * 140,
+            y: h * 0.42,
+            vx: (Math.random() - 0.5) * 11,
+            vy: -5 - Math.random() * 8,
+            size: 5 + Math.random() * 5,
+            color: hexColors[i % hexColors.length],
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.25,
+            life: 1.8
+          });
+        }
+      }
+    }
+
+    function updateConfetti(dt) {
+      for (let i = confetti3DParticles.length - 1; i >= 0; i--) {
+        const p = confetti3DParticles[i];
+        p.life -= dt;
+        p.vy -= 6.5 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += p.rx * dt;
+        p.mesh.rotation.y += p.ry * dt;
+        if (p.life <= 0 || p.mesh.position.y < 0.05) {
+          confetti3DGroup.remove(p.mesh);
+          p.mesh.material.dispose();
+          confetti3DParticles.splice(i, 1);
+        }
+      }
+
+      if (confettiCtx && confettiCanvas) {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        for (let i = confetti2DParticles.length - 1; i >= 0; i--) {
+          const p = confetti2DParticles[i];
+          p.life -= dt;
+          p.vy += 16 * dt;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          if (p.life <= 0) {
+            confetti2DParticles.splice(i, 1);
+            continue;
+          }
+          confettiCtx.save();
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rot);
+          confettiCtx.globalAlpha = Math.min(1, p.life);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+          confettiCtx.restore();
+        }
+      }
+    }
+
+    // ==========================================
+    // 9. LÓGICA DE PEDIDOS, MEZCLA Y ENTREGA
+    // ==========================================
+    function generateNewOrder() {
+      let minArea = 15;
+      let maxArea = 45;
+      if (state.upgrades.shelf) maxArea = 90;
+      if (state.upgrades.airless) {
+        minArea = 30;
+        maxArea = 150;
+      }
+
+      const steps = Math.floor((maxArea - minArea) / 5) + 1;
+      const area = minArea + Math.floor(Math.random() * steps) * 5;
+      const coats = Math.random() > 0.4 ? 2 : 1;
+      const totalGallons = Math.ceil((area * coats) / 10);
+      const expectedCunetes = Math.floor(totalGallons / 5);
+      const expectedGallons = totalGallons % 5;
+
+      const recipe = TARGET_RECIPES[Math.floor(Math.random() * TARGET_RECIPES.length)];
+      const targetRGB = computeMixedRGB(recipe.doses);
+
+      currentArchetype = CHARACTER_ARCHETYPES[Math.floor(Math.random() * CHARACTER_ARCHETYPES.length)];
+      const quote = currentArchetype.quotes[Math.floor(Math.random() * currentArchetype.quotes.length)];
+
+      let baseReward = 45 + totalGallons * 14;
+      if (state.upgrades.roller) baseReward = Math.round(baseReward * 1.2);
+      if (state.upgrades.airless) baseReward = Math.round(baseReward * 1.35);
+
+      currentOrder = {
+        area,
+        coats,
+        totalGallons,
+        expectedCunetes,
+        expectedGallons,
+        colorName: recipe.name,
+        targetRGB,
+        reward: baseReward
+      };
+
+      clearPigments(true);
+      resetWallPaintCanvas();
+      selectedCunetes = 0;
+      selectedGallons = 0;
+      updateCubicajePreview();
+      updateBuckets3D();
+      updateContextualGuide();
+
+      orderTimeLimit = currentOrder.area > 70 ? 45 : 35;
+      if (state.upgrades.roller) orderTimeLimit += 5;
+      orderTimeLeft = orderTimeLimit;
+      lastTickSecond = -1;
+
+      if (clientGroup) {
+        buildStylizedClient(currentArchetype);
+        clientGroup.position.set(-4.3, 0, -1.2);
+        clientTargetX = -2.15;
+        clientBehavior = "idle";
+        clientBehaviorTimer = 2.5;
+        setClientMood("happy", 0);
+      }
+
+      document.getElementById("ui-client-name").textContent = currentArchetype.name;
+      document.getElementById("ui-client-quote").textContent = `"${quote}"`;
+      document.getElementById("ui-area").textContent = `${currentOrder.area} m²`;
+      document.getElementById("ui-coats").textContent = currentOrder.coats;
+      refreshNeedUI();
+      document.getElementById("ui-color-name").textContent = currentOrder.colorName;
+      document.getElementById("ui-target-swatch").style.backgroundColor = currentOrder.targetRGB.hex;
+
+      const mult = getStreakMultiplier();
+      const totalPotential = Math.round(currentOrder.reward * mult);
+      document.getElementById("ui-reward").textContent = `+${totalPotential} 🪙`;
+
+      refreshMixUI();
+      updateTimerUI();
+    }
+
+    function setClientMood(mood, duration = 0) {
+      clientMood = mood;
+      clientMoodTimer = duration;
+      drawCharacterFace(mood);
+    }
+
+    function addPigmentDose(pigmentId) {
+      pigmentDoses[pigmentId] = (pigmentDoses[pigmentId] + 1) % 4;
+      mixHomogeneity = Math.max(0, mixHomogeneity - 35);
+      playSfx("pigment");
+
+      const rig = dispenserRigs[pigmentId];
+      if (rig) {
+        bounceAnimations.push({ obj: rig.group, baseY: 1.04, time: 0.26, dur: 0.26, amp: 0.11 });
+        const tipPos = rig.group.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+        spawnPigmentDroplet(tipPos, rig.colorNum);
+      }
+
+      refreshMixUI();
+      if (clientMood !== "celebrating") {
+        setClientMood("thinking", 1.1);
+        clientHeadTargetYaw = 0.35;
+        clientHeadTargetPitch = 0.12;
+      }
+    }
+
+    function shakeTintMachine() {
+      if (mixedRGB.totalDoses === 0) {
+        playSfx("error");
+        showToast("⚠️ Toca primero los frascos de pigmento en el mesón", "#f59e0b");
+        return;
+      }
+      mixHomogeneity = Math.min(100, mixHomogeneity + 35);
+      machineShakeTimer = 0.42;
+      playSfx("shake");
+      refreshMixUI();
+
+      if (mixHomogeneity >= 100) {
+        showToast("🌀 ¡Mezcla 100% lista! Desliza el dedo sobre la pared", "#38bdf8");
+      } else {
+        showToast(`🌀 Agitando mezcla (${mixHomogeneity}%)...`, "#38bdf8");
+      }
+    }
+
+    function clearPigments(silent = false) {
+      pigmentDoses = { white: 0, black: 0, red: 0, yellow: 0, blue: 0 };
+      mixHomogeneity = 0;
+      refreshMixUI();
+      if (!silent) {
+        playSfx("clear");
+        spawnSteamPuff(new THREE.Vector3(-2.15, 1.95, 0.52));
+        showToast("🧽 Tanque lavado y boquilla purgada", "#38bdf8");
+      }
+    }
+
+    function refreshMixUI() {
+      mixedRGB = computeMixedRGB(pigmentDoses);
+
+      PIGMENTS.forEach(p => {
+        const count = pigmentDoses[p.id] || 0;
+        const rig = dispenserRigs[p.id];
+        if (rig) {
+          rig.ring.visible = count > 0;
+          const sc = 0.95 + count * 0.14;
+          rig.ring.scale.set(sc, sc, 1);
+          rig.ringMat.color.setHex(count === 3 ? 0xfacc15 : count === 2 ? 0x38bdf8 : 0x10b981);
+        }
+      });
+
+      const swatch = document.getElementById("ui-current-swatch");
+      if (swatch) swatch.style.backgroundColor = mixedRGB.hex;
+
+      if (tankLiquidMat) {
+        tankLiquidMat.color.setHex(mixedRGB.num);
+      }
+      if (handRollerFoamMat) {
+        handRollerFoamMat.color.setHex(mixedRGB.num);
+      }
+      if (tintReadyRingMat) {
+        tintReadyRingMat.color.setHex(
+          mixedRGB.totalDoses === 0 ? 0x64748b : mixHomogeneity >= 80 ? 0x10b981 : 0xf59e0b
+        );
+      }
+
+      updateBuckets3D();
+      updateContextualGuide();
+
+      if (currentOrder) {
+        const sim = mixedRGB.totalDoses === 0
+          ? 0
+          : calculateColorSimilarity(mixedRGB, currentOrder.targetRGB);
+        const matchBadge = document.getElementById("ui-match-badge");
+        if (matchBadge) {
+          matchBadge.textContent = `${sim}%`;
+          if (sim >= 95) {
+            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-400/40";
+          } else if (sim >= 85) {
+            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40";
+          } else {
+            matchBadge.className = "text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300";
+          }
+        }
+      }
+    }
+
+    function refreshNeedUI() {
+      const el = document.getElementById("ui-need");
+      if (!el || !currentOrder) return;
+      const need = currentOrder.totalGallons;
+      const have = selectedCunetes * 5 + selectedGallons;
+      const cun = Math.floor(need / 5), gal = need % 5;
+      el.textContent = `🛢️ Preparar ${need} gal → ${cun} cuñete${cun !== 1 ? "s" : ""} + ${gal} galón${gal !== 1 ? "es" : ""} · Llevas ${have}`;
+      el.className = `text-[11px] font-extrabold px-1 ${have === need ? "text-emerald-300" : "text-amber-200"}`;
+    }
+
+    function updateCubicajePreview() {
+      refreshNeedUI();
+      const totalGal = selectedCunetes * 5 + selectedGallons;
+      const badge = document.getElementById("ui-counter-gal-badge");
+      if (badge) {
+        badge.textContent = `🛢️ ${selectedCunetes}c+${selectedGallons}g (${totalGal}gal)`;
+      }
+      updateContextualGuide();
+    }
+
+    function updateQty(type, delta) {
+      if (type === "cunetes") {
+        selectedCunetes = Math.max(0, Math.min(9, selectedCunetes + delta));
+      } else {
+        selectedGallons = Math.max(0, Math.min(4, selectedGallons + delta));
+      }
+      playSfx("bucket");
+      updateCubicajePreview();
+      updateBuckets3D();
+      clientHeadTargetYaw = 0.45;
+      clientHeadTargetPitch = 0.2;
+    }
+
+    function getStreakMultiplier() {
+      return Math.min(2.0, +(1 + state.streak * 0.1).toFixed(1));
+    }
+
+    function deliverOrder() {
+      if (!currentOrder) return;
+
+      if (mixedRGB.totalDoses === 0) {
+        playSfx("error");
+        showToast("🎨 Toca primero los frascos de color en el mostrador.", "#ef4444");
+        return;
+      }
+
+      if (mixHomogeneity < 80) {
+        playSfx("error");
+        showToast(`🌀 Toca la máquina tintométrica para agitar (${mixHomogeneity}% / 80%).`, "#38bdf8");
+        return;
+      }
+
+      if (wallCoveragePct < 75) {
+        playSfx("error");
+        showToast(`🖌️ Desliza el dedo en la pared para cubrirla (${wallCoveragePct}% / 75%).`, "#f59e0b");
+        return;
+      }
+
+      const sim = calculateColorSimilarity(mixedRGB, currentOrder.targetRGB);
+      const playerTotalGallons = selectedCunetes * 5 + selectedGallons;
+      const isColorCorrect = sim >= 92;
+      const isVolumeCorrect = playerTotalGallons === currentOrder.totalGallons;
+      const isOptimalPackaging =
+        selectedCunetes === currentOrder.expectedCunetes &&
+        selectedGallons === currentOrder.expectedGallons;
+
+      if (isColorCorrect && isVolumeCorrect && isOptimalPackaging) {
+        state.streak += 1;
+        state.completed += 1;
+        const mult = getStreakMultiplier();
+        const speedBonus = (state.timerMode && orderTimeLeft > orderTimeLimit * 0.4) ? 1.25 : 1.0;
+        const earned = Math.round(currentOrder.reward * mult * speedBonus);
+        state.coins += earned;
+        saveState();
+
+        playSfx("success");
+        launchConfettiCelebration();
+        setClientMood("celebrating", 1.8);
+        clientHopPhase = 0.01;
+        document.getElementById("ui-client-quote").textContent = `"¡Genial! Racha x${mult.toFixed(1)} 🔥"`;
+
+        const speedTag = speedBonus > 1 ? " + Bono Rápido" : "";
+        showToast(`🎉 ¡Perfecto (${sim}%)! +${earned} 🪙 (Racha x${mult.toFixed(1)}${speedTag})`, "#10b981");
+        setTimeout(generateNewOrder, 1750);
+      } else {
+        if (state.streak > 0) {
+          state.streak = 0;
+          saveState();
+        }
+        playSfx("error");
+        setClientMood("sad", 1.6);
+
+        if (!isColorCorrect) {
+          showToast(`❌ Color al ${sim}% (requiere ≥92% para ${currentOrder.colorName}).`, "#ef4444");
+        } else if (!isVolumeCorrect) {
+          showToast(`❌ Necesitas ${currentOrder.totalGallons} galones (${currentOrder.area}m² × ${currentOrder.coats}m ÷ 10).`, "#ef4444");
+        } else {
+          showToast(`⚠️ Empaque óptimo: ${currentOrder.expectedCunetes} cuñete(s) y ${currentOrder.expectedGallons} galón(es).`, "#f59e0b");
+        }
+      }
+    }
+
+    // ==========================================
+    // 10. CONTRARRELOJ Y UI COMPACTA
+    // ==========================================
+    function toggleTimerMode() {
+      state.timerMode = !state.timerMode;
+      if (state.timerMode) {
+        orderTimeLeft = orderTimeLimit;
+        lastTickSecond = -1;
+      }
+      saveState();
+      updateTimerUI();
+      showToast(state.timerMode ? "⏱️ Modo Contrarreloj ACTIVADO (+25% bono rápido)" : "⏱️ Modo Relajado sin límite de tiempo", "#38bdf8");
+    }
+
+    function updateTimerUI() {
+      const lbl = document.getElementById("ui-timer-label");
+      const btn = document.getElementById("btn-timer-toggle");
+      const countdown = document.getElementById("ui-timer-countdown");
+      const barWrap = document.getElementById("timer-bar-wrap");
+      const barFill = document.getElementById("timer-bar-fill");
+
+      if (state.timerMode) {
+        lbl.textContent = "ON";
+        btn.className = "glass-panel px-2 py-1 rounded-xl bg-sky-500/25 border-sky-400/50 text-sky-200 btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap";
+        countdown.classList.remove("hidden");
+        barWrap.classList.remove("hidden");
+        const secs = Math.max(0, Math.ceil(orderTimeLeft));
+        countdown.textContent = `${secs}s`;
+        const pct = Math.max(0, Math.min(100, (orderTimeLeft / orderTimeLimit) * 100));
+        barFill.style.width = `${pct}%`;
+        if (secs <= 8) {
+          countdown.className = "text-[9px] font-black px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 shrink-0";
+          barFill.className = "h-full bg-rose-500 transition-all duration-100";
+        } else {
+          countdown.className = "text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0";
+          barFill.className = "h-full bg-emerald-400 transition-all duration-100";
+        }
+      } else {
+        lbl.textContent = "OFF";
+        btn.className = "glass-panel px-2 py-1 rounded-xl text-slate-300 hover:text-white btn-action text-[10px] font-extrabold flex items-center gap-1 whitespace-nowrap";
+        countdown.classList.add("hidden");
+        barWrap.classList.add("hidden");
+      }
+    }
+
+    function toggleCleanView() {
+      isCleanView = !isCleanView;
+      document.body.classList.toggle("clean-view", isCleanView);
+      document.getElementById("btn-eye").textContent = isCleanView ? "🙈" : "👁️";
+    }
+
+    function zoomCamera(dir) {
+      camZoom = Math.max(0.6, Math.min(1.8, camZoom + dir * 0.15));
+    }
+
+    function resetCamera() {
+      camZoom = 1;
+      targetYaw = 0;
+      targetPitch = 0.06;
+      showToast("🎥 Cámara centrada en el taller", "#94a3b8");
+    }
+
+    function updateHUD() {
+      document.getElementById("ui-coins").textContent = state.coins;
+      const mult = getStreakMultiplier();
+      document.getElementById("ui-streak-mult").textContent = `x${mult.toFixed(1)}`;
+      const badge = document.getElementById("ui-streak-badge");
+      if (state.streak >= 3) {
+        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-amber-300 border-amber-400/50 font-extrabold text-[11px] whitespace-nowrap";
+      } else {
+        badge.className = "glass-panel px-2 py-1 rounded-xl flex items-center gap-0.5 text-orange-300 font-extrabold text-[11px] whitespace-nowrap";
+      }
+      if (currentOrder) {
+        document.getElementById("ui-reward").textContent = `+${Math.round(currentOrder.reward * mult)} 🪙`;
+      }
+    }
+
+    function toggleShop(open) {
+      const modal = document.getElementById("shop-modal");
+      if (open) {
+        renderShopItems();
+        modal.classList.remove("hidden");
+      } else {
+        modal.classList.add("hidden");
+      }
+    }
+
+    function renderShopItems() {
+      const list = document.getElementById("shop-items-list");
+      list.innerHTML = "";
+      UPGRADES.forEach(item => {
+        const owned = state.upgrades[item.id];
+        const canAfford = state.coins >= item.cost;
+        const div = document.createElement("div");
+        div.className = "bg-white/5 border border-white/10 p-3 rounded-xl flex items-center justify-between gap-3";
+        div.innerHTML = `
+          <div>
+            <h4 class="font-extrabold text-xs text-white mb-0.5">${item.name}</h4>
+            <p class="text-[11px] text-slate-300 leading-snug">${item.desc}</p>
+          </div>
+          <button type="button" ${owned || !canAfford ? "disabled" : ""} onclick="buyUpgrade('${item.id}', ${item.cost})"
+            class="px-3 py-2 rounded-lg font-extrabold text-xs whitespace-nowrap transition ${
+              owned
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                : canAfford
+                ? "bg-amber-400 text-slate-950 hover:bg-amber-300 active:scale-95"
+                : "bg-slate-800 text-slate-500 cursor-not-allowed"
+            }">
+            ${owned ? "✓ Instalado" : `🪙 ${item.cost}`}
+          </button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function buyUpgrade(id, cost) {
+      if (state.coins >= cost && !state.upgrades[id]) {
+        state.coins -= cost;
+        state.upgrades[id] = true;
+        saveState();
+        sync3DUpgrades();
+        renderShopItems();
+        playSfx("success");
+        showToast("🛠️ ¡Mejora instalada en tu taller 3D!", "#f59e0b");
+      }
+    }
+
+    let toastTimeout;
+    function showToast(text, borderColor) {
+      const toast = document.getElementById("toast-msg");
+      toast.textContent = text;
+      toast.style.borderColor = borderColor;
+      toast.style.opacity = "1";
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.style.opacity = "0";
+      }, 1500);
+    }
+
+    // ==========================================
+    // 11. RENDERIZADO 3D, RAYCASTING TÁCTIL Y ANIMACIÓN
+    // ==========================================
+    function setupOrbitalCameraAndRaycasting(domElement) {
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let isDragging = false;
+      let hasMoved = false;
+      let startX = 0;
+      let startY = 0;
+      let prevX = 0;
+      let prevY = 0;
+
+      function updatePointerNDC(clientX, clientY) {
+        const rect = domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function tryPaintWallAt(clientX, clientY) {
+        if (!sampleWallMesh || !camera) return false;
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(sampleWallMesh, false);
+        if (hits.length > 0 && hits[0].uv) {
+          if (mixedRGB.totalDoses === 0) {
+            if (!isPaintingWall) {
+              playSfx("error");
+              showToast("⚠️ Mezcla pigmentos en el mesón antes de pintar", "#f59e0b");
+            }
+            return true;
+          }
+          if (mixHomogeneity < 80) {
+            if (!isPaintingWall) {
+              playSfx("error");
+              showToast(`🌀 Agita la tintométrica al ≥80% antes de pintar (${mixHomogeneity}%)`, "#38bdf8");
+            }
+            return true;
+          }
+          paintWallAtUV(hits[0].uv.x, hits[0].uv.y);
+          return true;
+        }
+        return false;
+      }
+
+      function handleSceneTap(clientX, clientY) {
+        if (!camera || interactiveObjects.length === 0) return;
+        updatePointerNDC(clientX, clientY);
+        raycaster.setFromCamera(pointer, camera);
+        if (painterObj && raycaster.intersectObject(painterObj.group, true).length > 0) { painterTap(); return; }
+        const hits = raycaster.intersectObjects(interactiveObjects.concat(hitProxies), false);
+        if (hits.length === 0) { walkPainterToFloor(); return; }
+
+        const data = hits[0].object.userData;
+        if (!data) return;
+
+        if (data.type === "pigment_dispenser") {
+          addPigmentDose(data.pigmentId);
+          const pObj = PIGMENTS.find(x => x.id === data.pigmentId);
+          const cnt = pigmentDoses[data.pigmentId];
+          if (pObj) {
+            showToast(`💧 ${pObj.name}: ${cnt}/3 dosis`, pObj.hex);
+          }
+        } else if (data.type === "purge_sponge") {
+          if (data.rootObj) {
+            bounceAnimations.push({ obj: data.rootObj, baseY: data.baseY, time: 0.25, dur: 0.25, amp: 0.08 });
+          }
+          clearPigments(false);
+        } else if (data.type === "shelf_cunete") {
+          const startPos = data.rootObj ? data.rootObj.position.clone() : new THREE.Vector3(-5.2, 1.5, 0);
+          if (data.rootObj) {
+            bounceAnimations.push({ obj: data.rootObj, baseY: data.baseY, time: 0.28, dur: 0.28, amp: 0.16 });
+          }
+          launchContainerFly(startPos, new THREE.Vector3(-0.6, 1.35, 0.45), "cunete", () => {
+            updateQty("cunetes", 1);
+          });
+          showToast("🛢️ +1 Cuñete (5 gal) al mostrador", "#38bdf8");
+        } else if (data.type === "shelf_gallon") {
+          const startPos = data.rootObj ? data.rootObj.position.clone() : new THREE.Vector3(1.5, 1.5, -3.6);
+          if (data.rootObj) {
+            bounceAnimations.push({ obj: data.rootObj, baseY: data.baseY, time: 0.28, dur: 0.28, amp: 0.14 });
+          }
+          launchContainerFly(startPos, new THREE.Vector3(0.85, 1.25, 0.5), "gallon", () => {
+            updateQty("gallons", 1);
+          });
+          showToast("🪣 +1 Galón (1 gal) al mostrador", "#f59e0b");
+        } else if (data.type === "counter_cunete") {
+          updateQty("cunetes", -1);
+          showToast("↩️ -1 Cuñete devuelto al estante", "#94a3b8");
+        } else if (data.type === "counter_gallon") {
+          updateQty("gallons", -1);
+          showToast("↩️ -1 Galón devuelto al estante", "#94a3b8");
+        } else if (data.type === "tint_machine") {
+          shakeTintMachine();
+        } else if (data.type === "deliver_bell" || data.type === "deliver_client") {
+          playSfx("bell");
+          if (serviceBellGroup) {
+            bounceAnimations.push({ obj: serviceBellGroup, baseY: 1.04, time: 0.24, dur: 0.24, amp: 0.06 });
+          }
+          deliverOrder();
+        }
+      }
+
+      const onDown = (x, y) => {
+        getAudioCtx();
+        startX = x;
+        startY = y;
+        prevX = x;
+        prevY = y;
+        hasMoved = false;
+
+        if (tryPaintWallAt(x, y)) {
+          isPaintingWall = true;
+          isDragging = false;
+          return;
+        }
+        isPaintingWall = false;
+        isDragging = true;
+      };
+
+      const onMove = (x, y) => {
+        if (isPaintingWall) {
+          tryPaintWallAt(x, y);
+          return;
+        }
+        if (!isDragging) return;
+        const dx = x - prevX;
+        const dy = y - prevY;
+        if (Math.hypot(x - startX, y - startY) > 7) {
+          hasMoved = true;
+        }
+        prevX = x;
+        prevY = y;
+        targetYaw = Math.max(-0.48, Math.min(0.48, targetYaw - dx * 0.005));
+        targetPitch = Math.max(-0.14, Math.min(0.28, targetPitch + dy * 0.004));
+      };
+
+      const onUp = (x, y) => {
+        if (isPaintingWall) {
+          isPaintingWall = false;
+          return;
+        }
+        if (isDragging && !hasMoved) {
+          handleSceneTap(x, y);
+        }
+        isDragging = false;
+      };
+
+      domElement.addEventListener("mousedown", e => onDown(e.clientX, e.clientY));
+      window.addEventListener("mousemove", e => onMove(e.clientX, e.clientY));
+      window.addEventListener("mouseup", e => onUp(e.clientX, e.clientY));
+
+      domElement.addEventListener("touchstart", e => {
+        if (e.touches.length === 1) {
+          onDown(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchmove", e => {
+        if (e.touches.length === 1 && (isDragging || isPaintingWall)) {
+          onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener("touchend", e => {
+        const t = e.changedTouches && e.changedTouches[0];
+        if (t) onUp(t.clientX, t.clientY);
+        else {
+          isDragging = false;
+          isPaintingWall = false;
+        }
+      });
+    }
+
+    function handleViewportResize() {
+      if (!renderer || !camera) return;
+      const { width, height } = getViewportDimensions();
+      const aspect = width / height;
+      camera.aspect = aspect;
+      camera.fov = aspect < 0.72 ? 56 : aspect < 1.1 ? 50 : 44;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    function updateClientAI(dt, elapsed) {
+      if (!clientGroup || !clientRig) return;
+
+      if (clientMoodTimer > 0) {
+        clientMoodTimer -= dt;
+        if (clientMoodTimer <= 0 && clientMood !== "happy") {
+          setClientMood("happy", 0);
+        }
+      }
+
+      if (state.timerMode && orderTimeLeft <= 8 && orderTimeLeft > 0 && clientMood !== "impatient") {
+        setClientMood("impatient", 0.5);
+      }
+
+      if (clientMood === "celebrating" && clientHopPhase > 0) {
+        clientHopPhase += dt * 4.5;
+        clientGroup.position.y = Math.abs(Math.sin(clientHopPhase * Math.PI)) * 0.55;
+        clientGroup.rotation.y += dt * 9;
+        clientRig.leftArm.rotation.z = 2.6;
+        clientRig.rightArm.rotation.z = -2.6;
+        return;
+      } else {
+        clientHopPhase = 0;
+      }
+
+      clientBehaviorTimer -= dt;
+      if (clientBehaviorTimer <= 0) {
+        const actions = ["idle", "inspect_shelves", "inspect_wall", "curious_hop"];
+        clientBehavior = actions[Math.floor(Math.random() * actions.length)];
+        clientBehaviorTimer = 2.6 + Math.random() * 2.2;
+
+        if (clientBehavior === "inspect_shelves") {
+          clientTargetX = -3.45;
+          clientHeadTargetYaw = -0.55;
+          clientHeadTargetPitch = 0.22;
+        } else if (clientBehavior === "inspect_wall") {
+          clientTargetX = -1.25;
+          clientHeadTargetYaw = 0.15;
+          clientHeadTargetPitch = 0.28;
+        } else if (clientBehavior === "curious_hop") {
+          clientTargetX = -2.15;
+          clientHeadTargetYaw = 0.35;
+          clientHeadTargetPitch = -0.05;
+        } else {
+          clientTargetX = -2.15;
+          clientHeadTargetYaw = 0.1;
+          clientHeadTargetPitch = 0.05;
+        }
+      }
+
+      const dx = clientTargetX - clientGroup.position.x;
+      const isWalking = Math.abs(dx) > 0.05;
+      clientGroup.position.x += dx * Math.min(1, dt * 3.5);
+
+      if (isWalking) {
+        const walkSwing = Math.sin(elapsed * 12) * 0.55;
+        clientGroup.position.y = Math.abs(Math.sin(elapsed * 12)) * 0.06;
+        clientRig.leftLeg.rotation.x = walkSwing;
+        clientRig.rightLeg.rotation.x = -walkSwing;
+        clientRig.leftArm.rotation.x = -walkSwing * 0.7;
+        clientRig.rightArm.rotation.x = walkSwing * 0.7;
+        const desiredRot = dx > 0 ? 0.55 : -0.75;
+        clientGroup.rotation.y += (desiredRot - clientGroup.rotation.y) * Math.min(1, dt * 8);
+      } else {
+        clientRig.leftLeg.rotation.x *= 0.85;
+        clientRig.rightLeg.rotation.x *= 0.85;
+
+        if (clientBehavior === "curious_hop") {
+          clientGroup.position.y = Math.abs(Math.sin(elapsed * 7)) * 0.18;
+          clientRig.leftArm.rotation.z = 0.4 + Math.sin(elapsed * 10) * 0.2;
+          clientRig.rightArm.rotation.z = -0.4 - Math.sin(elapsed * 10) * 0.2;
+        } else if (clientBehavior === "inspect_wall") {
+          clientGroup.position.y = Math.abs(Math.sin(elapsed * 3)) * 0.025;
+          clientRig.rightArm.rotation.x = -1.15 + Math.sin(elapsed * 5) * 0.15;
+          clientRig.leftArm.rotation.x *= 0.85;
+          clientRig.leftArm.rotation.z = 0.12;
+          clientRig.rightArm.rotation.z = -0.15;
+        } else {
+          clientGroup.position.y = Math.abs(Math.sin(elapsed * 3)) * 0.03;
+          clientRig.leftArm.rotation.x *= 0.85;
+          clientRig.rightArm.rotation.x *= 0.85;
+          clientRig.leftArm.rotation.z = 0.12 + Math.sin(elapsed * 2.5) * 0.05;
+          clientRig.rightArm.rotation.z = -0.12 - Math.sin(elapsed * 2.5) * 0.05;
+        }
+
+        const faceCustomerRot = clientBehavior === "inspect_shelves" ? -0.65 : 0.25;
+        clientGroup.rotation.y += (faceCustomerRot - clientGroup.rotation.y) * Math.min(1, dt * 5);
+      }
+
+      clientRig.headGroup.rotation.y += (clientHeadTargetYaw - clientRig.headGroup.rotation.y) * Math.min(1, dt * 6);
+      clientRig.headGroup.rotation.x += (-clientHeadTargetPitch - clientRig.headGroup.rotation.x) * Math.min(1, dt * 6);
+    }
+
+// ===== PINTOR: camina al piso que tocas, se molesta con 3 toques seguidos =====
+    let painterObj = null, painterTarget = null, painterAngry = false, painterAngryUntil = 0;
+    let painterTaps = 0, painterLastTap = 0, painterAngerK = 0;
+    let PAINTER_BASE_SKIN = null, PAINTER_RED = null;
+
+    function buildPainter() {
+      PAINTER_BASE_SKIN = new THREE.Color(0xf1c27d);
+      PAINTER_RED = new THREE.Color(0xe74c3c);
+      const g = new THREE.Group();
+      const rig = new THREE.Group();
+      g.add(rig);
+      g.scale.setScalar(0.6);
+      const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+      const mShirt = mat(0x2563eb), mPants = mat(0xf1f5f9), mSkin = mat(0xf1c27d);
+      const mCap = mat(0x16a34a), mStrap = mat(0xfacc15), mDark = mat(0x111827), mBoot = mat(0x5b3a1e);
+      const add = (geo, m, x, y, z, parent) => {
+        const o = new THREE.Mesh(geo, m);
+        o.position.set(x, y, z); o.castShadow = true;
+        (parent || rig).add(o); return o;
+      };
+      add(new THREE.BoxGeometry(0.7, 0.8, 0.4), mShirt, 0, 1.2, 0);
+      add(new THREE.BoxGeometry(0.56, 0.5, 0.06), mPants, 0, 1.12, 0.22);
+      add(new THREE.BoxGeometry(0.08, 0.4, 0.05), mStrap, -0.2, 1.45, 0.21);
+      add(new THREE.BoxGeometry(0.08, 0.4, 0.05), mStrap, 0.2, 1.45, 0.21);
+      const head = add(new THREE.SphereGeometry(0.3, 16, 12), mSkin, 0, 1.85, 0);
+      add(new THREE.CylinderGeometry(0.31, 0.33, 0.16, 14), mCap, 0, 2.08, 0);
+      add(new THREE.BoxGeometry(0.34, 0.04, 0.28), mCap, 0, 2.0, 0.3);
+      add(new THREE.SphereGeometry(0.04, 8, 6), mDark, -0.1, 1.9, 0.27);
+      add(new THREE.SphereGeometry(0.04, 8, 6), mDark, 0.1, 1.9, 0.27);
+      const browL = add(new THREE.BoxGeometry(0.13, 0.03, 0.03), mDark, -0.1, 1.99, 0.29);
+      const browR = add(new THREE.BoxGeometry(0.13, 0.03, 0.03), mDark, 0.1, 1.99, 0.29);
+      const limb = (x, y, len, m, boot) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(x, y, 0);
+        rig.add(pivot);
+        add(new THREE.BoxGeometry(0.2, len, 0.2), m, 0, -len / 2, 0, pivot);
+        if (boot) add(new THREE.BoxGeometry(0.26, 0.16, 0.34), mBoot, 0, -len - 0.04, 0.06, pivot);
+        return pivot;
+      };
+      const armL = limb(-0.46, 1.55, 0.7, mShirt);
+      const armR = limb(0.46, 1.55, 0.7, mShirt);
+      const legL = limb(-0.18, 0.8, 0.8, mPants, true);
+      const legR = limb(0.18, 0.8, 0.8, mPants, true);
+      g.position.set(0, 0, 2.4);
+      return { group: g, rig, head, skin: mSkin, browL, browR, armL, armR, legL, legR };
+    }
+
+    function painterSay(texto, color) { showToast(texto, color); }
+
+    function painterTap() {
+      const now = performance.now();
+      if (now - painterLastTap > 4000) painterTaps = 0;
+      painterTaps++;
+      painterLastTap = now;
+      if (painterAngry) {
+        painterAngryUntil = Math.min(painterAngryUntil + 2000, now + 12000);
+        painterSay("¡Paciencia!", "#ef4444");
+        return;
+      }
+      if (painterTaps >= 3) {
+        painterAngry = true;
+        painterAngryUntil = now + 6000;
+        painterTaps = 0;
+        painterTarget = null;
+        painterSay("¡Ya basta! Paciencia, por favor.", "#ef4444");
+      } else {
+        painterSay(painterTaps === 1 ? "¿Sí? Dime." : "Eh… déjame trabajar.", "#60a5fa");
+      }
+    }
+
+    function walkPainterToFloor() {
+      if (!painterObj) return;
+      if (painterAngry) { painterSay("Estoy molesto. Dame un momento.", "#ef4444"); return; }
+      const plano = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const punto = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plano, punto)) {
+        painterTarget = {
+          x: Math.max(-4.5, Math.min(4.5, punto.x)),
+          z: Math.max(-2.5, Math.min(3.5, punto.z))
+        };
+      }
+    }
+
+    function updatePainter(dt, elapsed) {
+      if (!painterObj) return;
+      const P = painterObj;
+      if (painterAngry && performance.now() > painterAngryUntil) {
+        painterAngry = false;
+        painterSay("Bueno, ya pasó. ¿A dónde vamos?", "#22c55e");
+      }
+      let moving = false;
+      if (!painterAngry && painterTarget) {
+        const dx = painterTarget.x - P.group.position.x;
+        const dz = painterTarget.z - P.group.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.05) {
+          painterTarget = null;
+        } else {
+          const s = Math.min(d, 2.2 * dt);
+          P.group.position.x += dx / d * s;
+          P.group.position.z += dz / d * s;
+          P.group.rotation.y = Math.atan2(dx, dz);
+          moving = true;
+        }
+      }
+      const sw = moving ? Math.sin(elapsed * 10) : 0;
+      P.legL.rotation.x = sw * 0.7;
+      P.legR.rotation.x = -sw * 0.7;
+      P.armL.rotation.x = -sw * 0.6;
+      P.armR.rotation.x = sw * 0.6;
+      P.rig.position.y = moving ? Math.abs(sw) * 0.06 : Math.sin(elapsed * 2) * 0.015;
+      P.rig.position.x = painterAngry ? Math.sin(elapsed * 55) * 0.04 : 0;
+      P.browL.rotation.z = painterAngry ? -0.5 : 0;
+      P.browR.rotation.z = painterAngry ? 0.5 : 0;
+      painterAngerK += ((painterAngry ? 1 : 0) - painterAngerK) * Math.min(1, dt * 6);
+      P.skin.color.copy(PAINTER_BASE_SKIN).lerp(PAINTER_RED, painterAngerK * 0.7);
+    }
+
+    const hintMarkers = new Map();
+    const hitProxies = [];
+    let hintGroup = null;
+    let wallFrame = null;
+    const STEP_COLORS = { pigment: 0xf472b6, tint: 0x22d3ee, wall: 0xa3e635, shelves: 0xfbbf24, delivery: 0xfacc15 };
+
+    function currentStep() {
+      const totalGal = selectedCunetes * 5 + selectedGallons;
+      if (mixedRGB.totalDoses === 0) return { types: ["pigment_dispenser"], color: STEP_COLORS.pigment };
+      if (mixHomogeneity < 80) return { types: ["tint_machine"], color: STEP_COLORS.tint };
+      if (wallCoveragePct < 75) return { types: ["wall"], color: STEP_COLORS.wall };
+      if (totalGal === 0) return { types: ["shelf_cunete", "shelf_gallon"], color: STEP_COLORS.shelves };
+      return { types: ["deliver_bell", "deliver_client"], color: STEP_COLORS.delivery };
+    }
+
+    function buildWallFrame(sc) {
+      const W = 2.55, H = 1.75, T = 0.14;
+      const grupo = new THREE.Group();
+      const mat = () => new THREE.MeshBasicMaterial({ color: STEP_COLORS.wall, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+      [[W + 0.22, 0.1, T, 0, H / 2 + 0.06], [W + 0.22, 0.1, T, 0, -H / 2 - 0.06],
+       [0.1, H + 0.22, T, W / 2 + 0.06, 0], [0.1, H + 0.22, T, -W / 2 - 0.06, 0]]
+        .forEach(([w, h, d, x, y]) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat());
+          m.position.set(x, y, 0);
+          grupo.add(m);
+        });
+      grupo.position.copy(sampleWallMesh.position);
+      sc.add(grupo);
+      return grupo;
+    }
+
+    function updateHints(elapsed, sc) {
+      if (!hintGroup) { hintGroup = new THREE.Group(); sc.add(hintGroup); }
+      if (!wallFrame && sampleWallMesh) wallFrame = buildWallFrame(sc);
+      const step = currentStep();
+      const pulso = 0.5 + 0.5 * Math.sin(elapsed * 4);
+      const seen = new Set();
+
+      for (const o of interactiveObjects) {
+        const key = (o.userData && o.userData.rootObj) || o;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        let m = hintMarkers.get(key);
+        if (!m) {
+          key.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(key);
+          const c = box.getCenter(new THREE.Vector3());
+          const s = box.getSize(new THREE.Vector3());
+          m = new THREE.Mesh(
+            new THREE.RingGeometry(0.2, 0.32, 32),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+          );
+          m.rotation.x = -Math.PI / 2;
+          m.userData.baseY = box.min.y + 0.03;
+          m.userData.type = o.userData ? o.userData.type : "";
+          m.position.set(c.x, m.userData.baseY, c.z);
+          hintGroup.add(m);
+          hintMarkers.set(key, m);
+          // Area de toque mas grande que el objeto
+          const hit = new THREE.Mesh(
+            new THREE.BoxGeometry(Math.max(s.x, 0.3) + 0.45, Math.max(s.y, 0.3) + 0.45, Math.max(s.z, 0.3) + 0.45),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+          );
+          hit.position.copy(c);
+          hit.userData = o.userData;
+          sc.add(hit);
+          hitProxies.push(hit);
+          m.userData.hit = hit;
+        }
+        const activo = step.types.includes(m.userData.type);
+        m.visible = activo;
+        m.material.color.setHex(step.color);
+        if (activo) {
+          m.position.y = m.userData.baseY;
+          m.scale.setScalar(1 + pulso * 0.35);
+          m.material.opacity = 0.5 + pulso * 0.5;
+        }
+      }
+
+      if (wallFrame) {
+        wallFrame.visible = step.types.includes("wall");
+        wallFrame.children.forEach(b => { b.material.opacity = 0.45 + pulso * 0.55; });
+      }
+
+      for (const [key, m] of hintMarkers) {
+        if (seen.has(key)) continue;
+        hintGroup.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+        const hit = m.userData.hit;
+        if (hit) {
+          sc.remove(hit);
+          const i = hitProxies.indexOf(hit);
+          if (i >= 0) hitProxies.splice(i, 1);
+          hit.geometry.dispose();
+          hit.material.dispose();
+        }
+        hintMarkers.delete(key);
+      }
+    }
+
+    function init3DApp() {
+      const container = document.getElementById("canvas-container");
+      const { width, height } = getViewportDimensions();
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1e293b);
+
+      const aspect = width / height;
+      const fov = aspect < 0.72 ? 56 : aspect < 1.1 ? 50 : 44;
+      camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 60);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      container.innerHTML = "";
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.98);
+      hemiLight.position.set(0, 10, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.78);
+      dirLight.position.set(4, 9, 6);
+      scene.add(dirLight);
+
+      buildWorkshopEnvironment();
+      painterObj = buildPainter();
+      scene.add(painterObj.group);
+
+      clientGroup = new THREE.Group();
+      scene.add(clientGroup);
+
+      confetti3DGroup = new THREE.Group();
+      scene.add(confetti3DGroup);
+
+      setupConfetti2D();
+      sync3DUpgrades();
+      updateHUD();
+      updateTimerUI();
+      generateNewOrder();
+      setupOrbitalCameraAndRaycasting(renderer.domElement);
+
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => handleViewportResize());
+        ro.observe(container);
+      }
+      window.addEventListener("resize", handleViewportResize);
+      setTimeout(handleViewportResize, 120);
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const elapsed = clock.getElapsedTime();
+
+        if (state.timerMode && currentOrder && clientMood !== "celebrating") {
+          orderTimeLeft -= dt;
+          const wholeSec = Math.ceil(orderTimeLeft);
+          if (wholeSec <= 5 && wholeSec > 0 && wholeSec !== lastTickSecond) {
+            lastTickSecond = wholeSec;
+            playSfx("tick");
+          }
+          if (orderTimeLeft <= 0) {
+            state.streak = 0;
+            saveState();
+            playSfx("error");
+            setClientMood("sad", 1.2);
+            showToast("⏱️ ¡Se acabó el tiempo! Racha reiniciada.", "#ef4444");
+            generateNewOrder();
+          }
+          updateTimerUI();
+        }
+
+        updatePainter(dt, elapsed);
+        updateHints(elapsed, scene);
+
+        if (tintMachineGroup) {
+          if (machineShakeTimer > 0) {
+            machineShakeTimer -= dt;
+            tintMachineGroup.position.x = -2.15 + Math.sin(elapsed * 65) * 0.04;
+            tintMachineGroup.position.z = 0.52 + Math.cos(elapsed * 65) * 0.04;
+            if (tintTankMesh) tintTankMesh.rotation.y += 18 * dt;
+            if (tintAgitatorMesh) tintAgitatorMesh.rotation.y += 28 * dt;
+          } else {
+            tintMachineGroup.position.x = -2.15;
+            tintMachineGroup.position.z = 0.52;
+            if (tintAgitatorMesh && mixHomogeneity > 0) {
+              tintAgitatorMesh.rotation.y += 2.2 * dt;
+            }
+          }
+        }
+
+        for (let i = flyingProjectiles.length - 1; i >= 0; i--) {
+          const fp = flyingProjectiles[i];
+          fp.t += dt;
+          const p = Math.min(1, fp.t / fp.dur);
+          fp.mesh.position.lerpVectors(fp.start, fp.end, p);
+          fp.mesh.position.y += Math.sin(p * Math.PI) * 1.15;
+          fp.mesh.rotation.z = Math.sin(p * Math.PI) * 0.45;
+          if (p >= 1) {
+            fxGroup.remove(fp.mesh);
+            flyingProjectiles.splice(i, 1);
+            if (fp.onComplete) fp.onComplete();
+          }
+        }
+
+        for (let i = dropletParticles.length - 1; i >= 0; i--) {
+          const dp = dropletParticles[i];
+          dp.t += dt;
+          const p = Math.min(1, dp.t / dp.dur);
+          dp.mesh.position.lerpVectors(dp.start, dp.end, p);
+          if (!dp.isSteam) {
+            dp.mesh.position.y += Math.sin(p * Math.PI) * 0.42;
+          } else {
+            dp.mesh.scale.setScalar(1 + p * 0.9);
+            dp.mesh.material.opacity = 0.85 * (1 - p);
+          }
+          if (p >= 1) {
+            fxGroup.remove(dp.mesh);
+            dp.mesh.material.dispose();
+            dropletParticles.splice(i, 1);
+          }
+        }
+
+        for (let i = bounceAnimations.length - 1; i >= 0; i--) {
+          const b = bounceAnimations[i];
+          b.time -= dt;
+          if (b.time <= 0) {
+            b.obj.position.y = b.baseY;
+            bounceAnimations.splice(i, 1);
+          } else {
+            const p = 1 - b.time / b.dur;
+            b.obj.position.y = b.baseY + Math.sin(p * Math.PI) * b.amp;
+          }
+        }
+
+        if (shelfPulseBadgeLeft) {
+          shelfPulseBadgeLeft.position.y = 3.45 + Math.sin(elapsed * 3.2) * 0.08;
+        }
+        if (shelfPulseBadgeBack) {
+          shelfPulseBadgeBack.position.y = 3.15 + Math.cos(elapsed * 3.2) * 0.08;
+        }
+
+        updateClientAI(dt, elapsed);
+        updateConfetti(dt);
+
+        camYaw += (targetYaw - camYaw) * 0.12;
+        camPitch += (targetPitch - camPitch) * 0.12;
+        const radius = 8.4 * camZoom * (camera.aspect < 0.8 ? 1.3 : 1);
+        const centerX = -0.5;
+        const centerY = 1.65;
+        const centerZ = -1.1;
+
+        camera.position.x = centerX + Math.sin(camYaw) * radius;
+        camera.position.z = centerZ + Math.cos(camYaw) * radius;
+        camera.position.y = 3.55 + camPitch * 4.5;
+        camera.lookAt(centerX, centerY, centerZ);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    // ==========================================
+    // 12. ARRANQUE SEGURO CON TRY/CATCH
+    // ==========================================
+    window.addEventListener("load", () => {
+      loadThreeWithFallback(0)
+        .then(() => {
+          try {
+            init3DApp();
+          } catch (err) {
+            console.error(err);
+            document.getElementById("error-detail").textContent = err.message || "Error al construir la escena 3D.";
+            document.getElementById("error-banner").classList.remove("hidden");
+          }
+        })
+        .catch(err => {
+          console.error(err);
+          document.getElementById("error-detail").textContent = err.message || "No se pudo cargar Three.js.";
+          document.getElementById("error-banner").classList.remove("hidden");
+        });
+    });
+  </script>
+  <script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {})); }</script>
+</body>
+</html>
