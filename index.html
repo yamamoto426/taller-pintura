@@ -181,22 +181,25 @@
   <div id="guide-pill" class="pointer-events-none max-w-[92vw]">
     <div class="glass-panel px-3.5 py-1.5 rounded-full border border-amber-400/35 flex items-center gap-2 shadow-xl">
       <span id="guide-icon" class="text-sm">🎨</span>
-      <span id="guide-text" class="text-sm font-extrabold text-amber-100 whitespace-nowrap truncate">1. Toca los frascos de pigmento en el mesón</span>
+      <span id="guide-text" class="text-sm font-extrabold text-amber-100 whitespace-normal leading-snug">1. Toca los frascos de pigmento en el mesón</span>
     </div>
   </div>
 
   <!-- Notificación Flotante Central -->
   <div id="toast-msg" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 glass-panel px-4 py-2 rounded-xl text-center font-extrabold text-xs border-2 border-amber-400 opacity-0 pointer-events-none transition-all duration-200 max-w-[90vw] shadow-2xl"></div>
 
-  <!-- Columna derecha: dificultad, tienda, reset de mezcla y zoom -->
-  <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
-    <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-14 h-14 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
-    <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">📋</button>
-    <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🛠️</button>
-    <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🧽</button>
-    <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-14 h-14 rounded-xl text-xl font-extrabold btn-action">❓</button>
-    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-14 h-14 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
-    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-14 h-14 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+  <!-- Menu desplegable: un boton que abre las opciones -->
+  <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col items-end gap-2">
+    <button type="button" onclick="toggleMenu()" id="menu-toggle" title="Menú" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">☰</button>
+    <div id="menu-items" class="hidden flex flex-col gap-2 items-end">
+      <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-14 h-14 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
+      <button type="button" onclick="toggleRecipes(true)" title="Recetas" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">📋</button>
+      <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🛠️</button>
+      <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-14 h-14 rounded-xl text-2xl btn-action">🧽</button>
+      <button type="button" onclick="toggleHelp(true)" title="Ayuda" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">❓</button>
+      <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">+</button>
+      <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-14 h-14 rounded-xl text-2xl font-extrabold btn-action">−</button>
+    </div>
   </div>
 
   <!-- Ayuda -->
@@ -738,7 +741,7 @@
       }
     }
 
-    function updateContextualGuide() {
+    function updateContextualGuide_old() {
       const iconEl = document.getElementById("guide-icon");
       const textEl = document.getElementById("guide-text");
       if (!iconEl || !textEl || !currentOrder) return;
@@ -759,6 +762,33 @@
       } else {
         iconEl.textContent = "🔔";
         textEl.textContent = `5. Toca el timbre dorado o al cliente (${totalGal} gal)`;
+      }
+    }
+
+    function updateContextualGuide() {
+      const iconEl = document.getElementById("guide-icon");
+      const textEl = document.getElementById("guide-text");
+      if (!iconEl || !textEl || !currentOrder) return;
+      const totalGal = selectedCunetes * 5 + selectedGallons;
+      const need = currentOrder.totalGallons;
+      if (mixedRGB.totalDoses === 0) {
+        iconEl.textContent = "🎨";
+        textEl.textContent = "1. Toca un frasco de color del mesón. Cada toque suma 1 dosis (máximo 3).";
+      } else if (mixHomogeneity < 80) {
+        iconEl.textContent = "🌀";
+        textEl.textContent = `2. Toca la tintométrica (la máquina gris) para mezclar. Va en ${mixHomogeneity}%, necesitas 80%.`;
+      } else if (wallCoveragePct < 75) {
+        iconEl.textContent = "🖌️";
+        textEl.textContent = `3. Desliza el dedo sobre la pared para pintarla. Va en ${wallCoveragePct}%, necesitas 75%.`;
+      } else if (totalGal === 0) {
+        iconEl.textContent = "🛢️";
+        textEl.textContent = `4. Toca cuñetes (5 gal) o galones (1 gal) de los estantes. Necesitas ${need} gal.`;
+      } else if (totalGal !== need) {
+        iconEl.textContent = "🛢️";
+        textEl.textContent = `4. Llevas ${totalGal} de ${need} gal. Toca más cuñetes o galones hasta completar ${need}.`;
+      } else {
+        iconEl.textContent = "🔔";
+        textEl.textContent = `5. Listo. Toca el timbre dorado o al cliente para entregar ${need} gal.`;
       }
     }
 
@@ -1199,6 +1229,8 @@
       }
     }
 
+    const CLIENT_ZONE = { x: -1.0, z: -1.2 };
+
     function updateBuckets3D() {
       if (!bucketsGroup) return;
       interactiveObjects = interactiveObjects.filter(
@@ -1217,8 +1249,8 @@
         const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.05, 14), paintMat);
         lid.position.y = 0.22;
         unit.add(bucket, lid);
-        const by = 1.25 + row * 0.44;
-        unit.position.set(-0.95 + col * 0.52, by, 0.38);
+        const by = 0.21 + row * 0.44;
+        unit.position.set(CLIENT_ZONE.x + col * 0.52, by, CLIENT_ZONE.z);
         bucket.userData = { type: "counter_cunete" };
         lid.userData = { type: "counter_cunete" };
         interactiveObjects.push(bucket, lid);
@@ -1230,7 +1262,7 @@
         const can = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.25, 12), metalMat);
         const label = new THREE.Mesh(new THREE.CylinderGeometry(0.134, 0.134, 0.13, 12), paintMat);
         unit.add(can, label);
-        unit.position.set(0.65 + i * 0.31, 1.16, 0.44);
+        unit.position.set(CLIENT_ZONE.x + 1.1 + i * 0.31, 0.125, CLIENT_ZONE.z);
         can.userData = { type: "counter_gallon" };
         label.userData = { type: "counter_gallon" };
         interactiveObjects.push(can, label);
@@ -1899,6 +1931,12 @@
       }
     }
 
+    function toggleMenu() {
+      const items = document.getElementById("menu-items");
+      const abierto = items.classList.toggle("hidden") === false;
+      document.getElementById("menu-toggle").textContent = abierto ? "✕" : "☰";
+    }
+
     function toggleHelp(open) {
       document.getElementById("help-modal").classList.toggle("hidden", !open);
     }
@@ -2069,19 +2107,19 @@
           if (data.rootObj) {
             bounceAnimations.push({ obj: data.rootObj, baseY: data.baseY, time: 0.28, dur: 0.28, amp: 0.16 });
           }
-          launchContainerFly(startPos, new THREE.Vector3(-0.6, 1.35, 0.45), "cunete", () => {
+          launchContainerFly(startPos, new THREE.Vector3(CLIENT_ZONE.x, 0.5, CLIENT_ZONE.z), "cunete", () => {
             updateQty("cunetes", 1);
           });
-          showToast("🛢️ +1 Cuñete (5 gal) al mostrador", "#38bdf8");
+          showToast("🛢️ +1 Cuñete (5 gal) junto al cliente", "#38bdf8");
         } else if (data.type === "shelf_gallon") {
           const startPos = data.rootObj ? data.rootObj.position.clone() : new THREE.Vector3(1.5, 1.5, -3.6);
           if (data.rootObj) {
             bounceAnimations.push({ obj: data.rootObj, baseY: data.baseY, time: 0.28, dur: 0.28, amp: 0.14 });
           }
-          launchContainerFly(startPos, new THREE.Vector3(0.85, 1.25, 0.5), "gallon", () => {
+          launchContainerFly(startPos, new THREE.Vector3(CLIENT_ZONE.x + 1.1, 0.4, CLIENT_ZONE.z), "gallon", () => {
             updateQty("gallons", 1);
           });
-          showToast("🪣 +1 Galón (1 gal) al mostrador", "#f59e0b");
+          showToast("🪣 +1 Galón (1 gal) junto al cliente", "#f59e0b");
         } else if (data.type === "counter_cunete") {
           updateQty("cunetes", -1);
           showToast("↩️ -1 Cuñete devuelto al estante", "#94a3b8");
