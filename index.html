@@ -129,10 +129,6 @@
       <button type="button" onclick="resetCamera()" title="Centrar cámara" class="glass-panel px-2 py-1 rounded-xl text-slate-200 hover:text-white btn-action text-xs font-bold">
         🎥
       </button>
-      <button type="button" onclick="toggleShop(true)" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-xl shadow-lg btn-action text-[11px] flex items-center gap-1 whitespace-nowrap">
-        <span>🛠️</span>
-        <span>Tienda</span>
-      </button>
     </div>
   </header>
 
@@ -191,10 +187,13 @@
   <!-- Notificación Flotante Central -->
   <div id="toast-msg" class="fixed bottom-28 left-1/2 -translate-x-1/2 z-40 glass-panel px-4 py-2 rounded-xl text-center font-extrabold text-xs border-2 border-amber-400 opacity-0 pointer-events-none transition-all duration-200 max-w-[90vw] shadow-2xl"></div>
 
-  <!-- Zoom del taller -->
+  <!-- Columna derecha: dificultad, tienda, reset de mezcla y zoom -->
   <div class="fixed right-2 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
-    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-11 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
-    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-11 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
+    <button type="button" onclick="cycleDifficulty()" id="btn-dif" title="Dificultad" class="glass-panel w-12 h-11 rounded-xl text-amber-300 text-xs font-extrabold btn-action">Nv 2</button>
+    <button type="button" onclick="toggleShop(true)" title="Tienda" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🛠️</button>
+    <button type="button" onclick="clearPigments(false)" title="Reset de mezcla" class="glass-panel w-12 h-11 rounded-xl text-xl btn-action">🧽</button>
+    <button type="button" onclick="zoomCamera(1)" title="Acercar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">+</button>
+    <button type="button" onclick="zoomCamera(-1)" title="Alejar" class="glass-panel w-12 h-11 rounded-xl text-slate-100 text-xl font-extrabold btn-action">−</button>
   </div>
 
   <!-- Modal Tienda de Mejoras 3D -->
@@ -515,7 +514,15 @@
     let isCleanView = false;
 
     // Contrarreloj
-    let orderTimeLimit = 35;
+    const DIFF_LEVELS = [
+      { name: "Aprendiz", minA: 10, maxA: 25, twoCoat: 0.0, sim: 88, time: 60, mult: 0.8 },
+      { name: "Pintor", minA: 15, maxA: 45, twoCoat: 0.6, sim: 90, time: 45, mult: 1.0 },
+      { name: "Maestro", minA: 30, maxA: 70, twoCoat: 0.6, sim: 92, time: 35, mult: 1.3 },
+      { name: "Experto", minA: 50, maxA: 110, twoCoat: 0.8, sim: 94, time: 28, mult: 1.6 },
+      { name: "Maestro de obra", minA: 80, maxA: 150, twoCoat: 1.0, sim: 96, time: 22, mult: 2.0 }
+    ];
+    let difficulty = Math.min(5, Math.max(1, Number(localStorage.getItem("tallerDificultad")) || 2));
+    let orderTimeLimit = DIFF_LEVELS[difficulty - 1].time;
     let orderTimeLeft = 35;
     let lastTickSecond = -1;
 
@@ -658,13 +665,13 @@
       const cy = Math.max(0, Math.min(192, (1 - v) * 192));
 
       wallPaintCtx.fillStyle = mixedRGB.hex;
-      wallPaintCtx.fillRect(cx - 24, cy - 16, 48, 32);
+      wallPaintCtx.fillRect(cx - 40, cy - 26, 80, 52);
       wallPaintTexture.needsUpdate = true;
 
-      const colMin = Math.max(0, Math.floor(((cx - 22) / 256) * wallGridCols));
-      const colMax = Math.min(wallGridCols - 1, Math.floor(((cx + 22) / 256) * wallGridCols));
-      const rowMin = Math.max(0, Math.floor(((cy - 14) / 192) * wallGridRows));
-      const rowMax = Math.min(wallGridRows - 1, Math.floor(((cy + 14) / 192) * wallGridRows));
+      const colMin = Math.max(0, Math.floor(((cx - 38) / 256) * wallGridCols));
+      const colMax = Math.min(wallGridCols - 1, Math.floor(((cx + 38) / 256) * wallGridCols));
+      const rowMin = Math.max(0, Math.floor(((cy - 24) / 192) * wallGridRows));
+      const rowMax = Math.min(wallGridRows - 1, Math.floor(((cy + 24) / 192) * wallGridRows));
 
       let filled = 0;
       for (let r = rowMin; r <= rowMax; r++) {
@@ -1474,17 +1481,18 @@
     // 9. LÓGICA DE PEDIDOS, MEZCLA Y ENTREGA
     // ==========================================
     function generateNewOrder() {
-      let minArea = 15;
-      let maxArea = 45;
-      if (state.upgrades.shelf) maxArea = 90;
+      const D = DIFF_LEVELS[difficulty - 1];
+      let minArea = D.minA;
+      let maxArea = D.maxA;
+      if (state.upgrades.shelf) maxArea = Math.max(maxArea, 90);
       if (state.upgrades.airless) {
-        minArea = 30;
-        maxArea = 150;
+        minArea = Math.max(minArea, 30);
+        maxArea = Math.max(maxArea, 150);
       }
 
       const steps = Math.floor((maxArea - minArea) / 5) + 1;
       const area = minArea + Math.floor(Math.random() * steps) * 5;
-      const coats = Math.random() > 0.4 ? 2 : 1;
+      const coats = Math.random() < D.twoCoat ? 2 : 1;
       const totalGallons = Math.ceil((area * coats) / 10);
       const expectedCunetes = Math.floor(totalGallons / 5);
       const expectedGallons = totalGallons % 5;
@@ -1495,7 +1503,7 @@
       currentArchetype = CHARACTER_ARCHETYPES[Math.floor(Math.random() * CHARACTER_ARCHETYPES.length)];
       const quote = currentArchetype.quotes[Math.floor(Math.random() * currentArchetype.quotes.length)];
 
-      let baseReward = 45 + totalGallons * 14;
+      let baseReward = Math.round((45 + totalGallons * 14) * D.mult);
       if (state.upgrades.roller) baseReward = Math.round(baseReward * 1.2);
       if (state.upgrades.airless) baseReward = Math.round(baseReward * 1.35);
 
@@ -1713,7 +1721,7 @@
 
       const sim = calculateColorSimilarity(mixedRGB, currentOrder.targetRGB);
       const playerTotalGallons = selectedCunetes * 5 + selectedGallons;
-      const isColorCorrect = sim >= 92;
+      const isColorCorrect = sim >= DIFF_LEVELS[difficulty - 1].sim;
       const isVolumeCorrect = playerTotalGallons === currentOrder.totalGallons;
       const isOptimalPackaging =
         selectedCunetes === currentOrder.expectedCunetes &&
@@ -1746,7 +1754,7 @@
         setClientMood("sad", 1.6);
 
         if (!isColorCorrect) {
-          showToast(`❌ Color al ${sim}% (requiere ≥92% para ${currentOrder.colorName}).`, "#ef4444");
+          showToast(`❌ Color al ${sim}% (requiere ≥${DIFF_LEVELS[difficulty - 1].sim}% para ${currentOrder.colorName}).`, "#ef4444");
         } else if (!isVolumeCorrect) {
           showToast(`❌ Necesitas ${currentOrder.totalGallons} galones (${currentOrder.area}m² × ${currentOrder.coats}m ÷ 10).`, "#ef4444");
         } else {
@@ -1841,6 +1849,18 @@
         modal.classList.add("hidden");
       }
     }
+
+    function cycleDifficulty() {
+      difficulty = difficulty % 5 + 1;
+      localStorage.setItem("tallerDificultad", String(difficulty));
+      orderTimeLimit = DIFF_LEVELS[difficulty - 1].time;
+      document.getElementById("btn-dif").textContent = "Nv " + difficulty;
+      showToast(`🎚️ Nivel ${difficulty}: ${DIFF_LEVELS[difficulty - 1].name} (aplica al próximo pedido)`, "#a78bfa");
+    }
+    setTimeout(() => {
+      const b = document.getElementById("btn-dif");
+      if (b) b.textContent = "Nv " + difficulty;
+    }, 0);
 
     function renderShopItems() {
       const list = document.getElementById("shop-items-list");
